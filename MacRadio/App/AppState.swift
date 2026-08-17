@@ -26,7 +26,8 @@ final class AppState: ObservableObject {
     let notificationService: NotificationService
 
 
-    private var cancellables = Set<AnyCancellable>()
+    private var cancellables =
+        Set<AnyCancellable>()
 
 
     private init() {
@@ -48,7 +49,8 @@ final class AppState: ObservableObject {
         let player =
             RadioPlayer(
                 settings: settings,
-                artworkService: artworkService
+                artworkService:
+                    artworkService
             )
 
 
@@ -68,17 +70,19 @@ final class AppState: ObservableObject {
         self.mediaCommandService =
             MediaCommandService(
                 player: player,
-                artworkService: artworkService,
+                artworkService:
+                    artworkService,
                 nextStation: {
-                    [weak player, weak stationManager] in
+                    [weak player,
+                     weak stationManager] in
 
                     guard
                         let player,
                         let stationManager,
                         let station =
-                            stationManager.nextStation()
+                            stationManager
+                                .nextStation()
                     else {
-
                         return
                     }
 
@@ -88,15 +92,16 @@ final class AppState: ObservableObject {
                     )
                 },
                 previousStation: {
-                    [weak player, weak stationManager] in
+                    [weak player,
+                     weak stationManager] in
 
                     guard
                         let player,
                         let stationManager,
                         let station =
-                            stationManager.previousStation()
+                            stationManager
+                                .previousStation()
                     else {
-
                         return
                     }
 
@@ -124,7 +129,12 @@ final class AppState: ObservableObject {
         player.objectWillChange
             .sink { [weak self] _ in
 
-                self?.objectWillChange.send()
+                DispatchQueue.main.async {
+
+                    self?
+                        .objectWillChange
+                        .send()
+                }
             }
             .store(
                 in: &cancellables
@@ -134,7 +144,12 @@ final class AppState: ObservableObject {
         stationManager.objectWillChange
             .sink { [weak self] _ in
 
-                self?.objectWillChange.send()
+                DispatchQueue.main.async {
+
+                    self?
+                        .objectWillChange
+                        .send()
+                }
             }
             .store(
                 in: &cancellables
@@ -144,7 +159,12 @@ final class AppState: ObservableObject {
         settings.objectWillChange
             .sink { [weak self] _ in
 
-                self?.objectWillChange.send()
+                DispatchQueue.main.async {
+
+                    self?
+                        .objectWillChange
+                        .send()
+                }
             }
             .store(
                 in: &cancellables

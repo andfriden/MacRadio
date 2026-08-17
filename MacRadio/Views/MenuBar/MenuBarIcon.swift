@@ -35,10 +35,14 @@ struct MenuBarIcon: View {
 
 
         case .connecting,
-             .buffering,
              .reconnecting:
 
             return .blue
+
+
+        case .buffering:
+
+            return .yellow
 
 
         case .failed:

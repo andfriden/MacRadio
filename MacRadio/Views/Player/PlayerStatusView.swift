@@ -9,6 +9,8 @@ import AppKit
 
 struct PlayerStatusView: View {
 
+    @EnvironmentObject var appState: AppState
+
     @ObservedObject var player: RadioPlayer
 
     @ObservedObject var artworkService: ArtworkService
@@ -16,189 +18,497 @@ struct PlayerStatusView: View {
 
     var body: some View {
 
-        VStack(spacing: 10) {
+        switch appState.settings.playerLayout {
 
-            artworkView
+        case .classic:
+            classicLayout
 
-            trackInfo
+        case .compact:
+            compactLayout
+        }
+    }
+
+
+    // MARK: - Classic
+
+    private var classicLayout: some View {
+
+        VStack(spacing: 12) {
+
+            artworkView(
+                width: 176,
+                height: 176
+            )
+
+            classicTrackInfo
+        }
+    }
+
+
+    // MARK: - Compact
+
+    private var compactLayout: some View {
+
+        HStack(
+            alignment: .top,
+            spacing: 12
+        ) {
+
+            artworkView(
+                width: 88,
+                height: 88
+            )
+
+            VStack(
+                alignment: .leading,
+                spacing: 7
+            ) {
+
+                compactTrackInfo
+
+                compactPlaybackControls
+
+                compactVolumeControls
+            }
+            .frame(
+                maxWidth: .infinity,
+                alignment: .leading
+            )
         }
     }
 
 
     // MARK: - Artwork
 
-
-    private var artworkView: some View {
+    private func artworkView(
+        width: CGFloat,
+        height: CGFloat
+    ) -> some View {
 
         Group {
 
             if let image = artworkService.image {
 
-                Image(
-                    nsImage: image
-                )
-                .resizable()
-                .scaledToFill()
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
 
             } else {
 
-                Image(
-                    systemName: "music.note"
-                )
-                .font(
-                    .system(size: 42)
-                )
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: .infinity
-                )
+                Image(systemName: "music.note")
+                    .font(
+                        .system(
+                            size:
+                                width >= 120
+                                ? 42
+                                : 24
+                        )
+                    )
+                    .foregroundStyle(.secondary)
+                    .frame(
+                        maxWidth: .infinity,
+                        maxHeight: .infinity
+                    )
             }
         }
         .frame(
-            width: 180,
-            height: 180
+            width: width,
+            height: height
         )
         .background(
-            Color.secondary.opacity(0.12)
+            Color.white.opacity(0.06)
         )
         .clipShape(
             RoundedRectangle(
-                cornerRadius: 12
+                cornerRadius:
+                    width >= 120
+                    ? 14
+                    : 10,
+                style: .continuous
             )
         )
-    }
+        .overlay {
 
-
-    // MARK: - Track Info
-
-
-    private var trackInfo: some View {
-
-        VStack(spacing: 3) {
-
-            switch player.state {
-
-            case .connecting:
-
-                statusText(
-                    "Connecting…"
-                )
-
-
-            case .buffering:
-
-                statusText(
-                    "Buffering…"
-                )
-
-
-            case .reconnecting:
-
-                statusText(
-                    "Reconnecting…"
-                )
-
-
-            case .failed:
-
-                statusText(
-                    "Playback error"
-                )
-
-
-            case .playing,
-                 .paused:
-
-                trackDetails
-
-
-            case .stopped:
-
-                statusText(
-                    "No station selected"
-                )
-            }
+            RoundedRectangle(
+                cornerRadius:
+                    width >= 120
+                    ? 14
+                    : 10,
+                style: .continuous
+            )
+            .stroke(
+                Color.white.opacity(0.08),
+                lineWidth: 1
+            )
         }
-        .frame(
-            maxWidth: .infinity
+        .artworkPulse(
+            isActive:
+                player.state == .playing
         )
     }
 
 
-    private var trackDetails: some View {
+    // MARK: - Classic Track Info
 
-        VStack(spacing: 3) {
+    private var classicTrackInfo: some View {
 
-            Text(
-                player.currentArtist.isEmpty
-                ? "Unknown Artist"
-                : player.currentArtist
-            )
-            .font(
-                .headline
-            )
-            .lineLimit(
-                1
-            )
-            .truncationMode(
-                .tail
-            )
-
+        VStack(spacing: 4) {
 
             Text(
                 player.currentTitle.isEmpty
-                ? "Unknown Track"
+                ? stateTitle
                 : player.currentTitle
             )
             .font(
-                .subheadline
+                .system(
+                    .headline,
+                    design: .rounded
+                )
+                .weight(.semibold)
             )
-            .foregroundStyle(
-                .secondary
-            )
-            .lineLimit(
-                1
-            )
-            .truncationMode(
-                .tail
-            )
+            .lineLimit(1)
+            .truncationMode(.tail)
 
 
             Text(
-                currentStationName
+                player.currentArtist.isEmpty
+                ? " "
+                : player.currentArtist
+            )
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+
+            Text(
+                player.currentStation?.name
+                ?? " "
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background {
+
+                Capsule()
+                    .fill(
+                        Color.white.opacity(0.06)
+                    )
+            }
+        }
+        .frame(
+            maxWidth: .infinity,
+            minHeight: 48,
+            alignment: .top
+        )
+    }
+
+
+    // MARK: - Compact Track Info
+
+    private var compactTrackInfo: some View {
+
+        VStack(
+            alignment: .leading,
+            spacing: 4
+        ) {
+
+            Text(
+                player.currentTitle.isEmpty
+                ? stateTitle
+                : player.currentTitle
             )
             .font(
-                .caption
+                .system(
+                    .subheadline,
+                    design: .rounded
+                )
+                .weight(.semibold)
             )
-            .foregroundStyle(
-                .secondary
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+
+            Text(
+                player.currentArtist.isEmpty
+                ? " "
+                : player.currentArtist
             )
-            .lineLimit(
-                1
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+
+            Text(
+                player.currentStation?.name
+                ?? " "
             )
-            .truncationMode(
-                .tail
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+        }
+        .frame(
+            maxWidth: .infinity,
+            minHeight: 48,
+            alignment: .topLeading
+        )
+    }
+
+
+    // MARK: - Compact Playback
+
+    private var compactPlaybackControls: some View {
+
+        HStack(spacing: 6) {
+
+            compactPlaybackButton(
+                systemName: "backward.fill",
+                action: previousStation
+            )
+
+
+            Button {
+
+                appState.player.toggle()
+
+            } label: {
+
+                Image(
+                    systemName:
+                        playPauseIcon
+                )
+                .font(
+                    .system(
+                        size: 11,
+                        weight: .bold
+                    )
+                )
+                .frame(
+                    width: 44,
+                    height: 30
+                )
+                .background {
+
+                    RoundedRectangle(
+                        cornerRadius: 8,
+                        style: .continuous
+                    )
+                    .fill(
+                        Color.white.opacity(0.11)
+                    )
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(isPlayerBusy)
+            .opacity(
+                isPlayerBusy
+                ? 0.55
+                : 1
+            )
+
+
+            compactPlaybackButton(
+                systemName: "forward.fill",
+                action: nextStation
+            )
+        }
+        .frame(
+            maxWidth: .infinity,
+            alignment: .center
+        )
+    }
+
+
+    private func compactPlaybackButton(
+        systemName: String,
+        action: @escaping () -> Void
+    ) -> some View {
+
+        Button(
+            action: action
+        ) {
+
+            Image(
+                systemName: systemName
+            )
+            .font(
+                .system(
+                    size: 10,
+                    weight: .bold
+                )
+            )
+            .frame(
+                width: 30,
+                height: 30
+            )
+            .background {
+
+                RoundedRectangle(
+                    cornerRadius: 8,
+                    style: .continuous
+                )
+                .fill(
+                    Color.white.opacity(0.08)
+                )
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+
+    // MARK: - Compact Volume
+
+    private var compactVolumeControls: some View {
+
+        HStack(spacing: 7) {
+
+            Button {
+
+                appState.player.toggleMute()
+
+            } label: {
+
+                Image(
+                    systemName:
+                        appState.settings.isMuted
+                        ? "speaker.slash.fill"
+                        : "speaker.wave.1.fill"
+                )
+                .font(
+                    .system(
+                        size: 10,
+                        weight: .semibold
+                    )
+                )
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+
+
+            Slider(
+                value:
+                    $appState.settings.volume,
+                in: 0...1
+            )
+            .tint(.secondary)
+
+
+            Text(
+                "\(Int(appState.settings.volume * 100))%"
+            )
+            .font(
+                .caption2.monospacedDigit()
+            )
+            .foregroundStyle(.secondary)
+            .frame(
+                width: 29,
+                alignment: .trailing
             )
         }
     }
 
 
-    private func statusText(
-        _ text: String
-    ) -> some View {
+    // MARK: - Player State
 
-        Text(
-            text
-        )
-        .font(
-            .headline
-        )
+    private var isPlayerBusy: Bool {
+
+        switch player.state {
+
+        case .connecting,
+             .buffering,
+             .reconnecting:
+
+            return true
+
+        case .stopped,
+             .playing,
+             .paused,
+             .failed:
+
+            return false
+        }
     }
 
 
-    private var currentStationName: String {
+    private var playPauseIcon: String {
 
-        player.currentStation?.name
-            ?? "No station selected"
+        switch player.state {
+
+        case .playing:
+            return "pause.fill"
+
+        case .connecting,
+             .buffering:
+            return "hourglass"
+
+        case .reconnecting:
+            return "arrow.clockwise"
+
+        case .failed:
+            return "exclamationmark.triangle"
+
+        case .paused,
+             .stopped:
+            return "play.fill"
+        }
+    }
+
+
+    private var stateTitle: String {
+
+        switch player.state {
+
+        case .connecting:
+            return "Connecting…"
+
+        case .buffering:
+            return "Buffering…"
+
+        case .reconnecting:
+            return "Reconnecting…"
+
+        case .failed:
+            return "Playback error"
+
+        case .stopped:
+            return "No station selected"
+
+        case .playing,
+             .paused:
+            return "Unknown Track"
+        }
+    }
+
+
+    // MARK: - Station Navigation
+
+    private func nextStation() {
+
+        if let station =
+            appState.stationManager.nextStation()
+        {
+
+            appState.player.play(
+                station: station
+            )
+        }
+    }
+
+
+    private func previousStation() {
+
+        if let station =
+            appState.stationManager.previousStation()
+        {
+
+            appState.player.play(
+                station: station
+            )
+        }
     }
 }

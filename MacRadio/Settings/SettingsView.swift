@@ -15,14 +15,37 @@ struct SettingsView: View {
 
         Form {
 
-            Section(
-                "Notifications"
-            ) {
+            Section("Player") {
+
+                Picker(
+                    "Player Layout",
+                    selection:
+                        $appState.settings.playerLayout
+                ) {
+
+                    ForEach(
+                        PlayerLayout.allCases
+                    ) { layout in
+
+                        Text(
+                            layout.title
+                        )
+                        .tag(layout)
+                    }
+                }
+                .pickerStyle(
+                    .segmented
+                )
+            }
+
+
+            Section("Notifications") {
 
                 Toggle(
                     "Enable Notifications",
                     isOn:
-                        $appState.settings.notificationsEnabled
+                        $appState.settings
+                            .notificationsEnabled
                 )
             }
         }

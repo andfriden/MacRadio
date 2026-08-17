@@ -83,6 +83,18 @@ final class AppSettings: ObservableObject {
     }
 
 
+    @Published var playerLayout: PlayerLayout {
+
+        didSet {
+
+            UserDefaults.standard.set(
+                playerLayout.rawValue,
+                forKey: "playerLayout"
+            )
+        }
+    }
+
+
     init() {
 
         lastStationID =
@@ -131,6 +143,24 @@ final class AppSettings: ObservableObject {
                 UserDefaults.standard.bool(
                     forKey: "notificationsEnabled"
                 )
+        }
+
+
+        if let rawValue =
+            UserDefaults.standard.string(
+                forKey: "playerLayout"
+            ),
+            let layout =
+                PlayerLayout(
+                    rawValue: rawValue
+                )
+        {
+
+            playerLayout = layout
+
+        } else {
+
+            playerLayout = .classic
         }
     }
 }
