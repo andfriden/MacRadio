@@ -71,7 +71,7 @@ struct MenuBarView: View {
             } label: {
 
                 Image(
-                    systemName: playPauseIcon
+                    systemName: playbackIcon
                 )
             }
             .disabled(
@@ -182,10 +182,10 @@ struct MenuBarView: View {
     }
 
 
-    // MARK: - Play / Pause Icon
+    // MARK: - Playback Icon
 
 
-    private var playPauseIcon: String {
+    private var playbackIcon: String {
 
         switch appState.player.state {
 
@@ -200,14 +200,10 @@ struct MenuBarView: View {
             return "hourglass"
 
 
-        case .reconnecting:
+        case .reconnecting,
+             .failed:
 
             return "arrow.clockwise"
-
-
-        case .failed:
-
-            return "exclamationmark.triangle"
 
 
         case .paused,
