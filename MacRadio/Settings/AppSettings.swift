@@ -2,165 +2,121 @@
 //  AppSettings.swift
 //  MacRadio
 //
-//  Created by Андерс Фриден on 16.08.2026.
-//
 
 import Foundation
 import Combine
 
-
 final class AppSettings: ObservableObject {
 
-    @Published var lastStationID: String {
-
-        didSet {
-
-            UserDefaults.standard.set(
-                lastStationID,
-                forKey: "lastStationID"
-            )
-        }
+    private enum Key {
+        static let lastStationID = "lastStationID"
+        static let recentStationIDs = "recentStationIDs"
+        static let favoriteStationIDs = "favoriteStationIDs"
+        static let volume = "volume"
+        static let isMuted = "isMuted"
+        static let notificationsEnabled = "notificationsEnabled"
+        static let playerLayout = "playerLayout"
     }
 
+    private let defaults: UserDefaults
+
+    @Published var lastStationID: String {
+        didSet {
+            save(lastStationID, forKey: Key.lastStationID)
+        }
+    }
 
     @Published var recentStationIDs: [String] {
-
         didSet {
-
-            UserDefaults.standard.set(
-                recentStationIDs,
-                forKey: "recentStationIDs"
-            )
+            save(recentStationIDs, forKey: Key.recentStationIDs)
         }
     }
-
 
     @Published var favoriteStationIDs: [String] {
-
         didSet {
-
-            UserDefaults.standard.set(
-                favoriteStationIDs,
-                forKey: "favoriteStationIDs"
-            )
+            save(favoriteStationIDs, forKey: Key.favoriteStationIDs)
         }
     }
-
 
     @Published var volume: Double {
-
         didSet {
-
-            UserDefaults.standard.set(
-                volume,
-                forKey: "volume"
-            )
+            save(volume, forKey: Key.volume)
         }
     }
-
 
     @Published var isMuted: Bool {
-
         didSet {
-
-            UserDefaults.standard.set(
-                isMuted,
-                forKey: "isMuted"
-            )
+            save(isMuted, forKey: Key.isMuted)
         }
     }
-
 
     @Published var notificationsEnabled: Bool {
-
         didSet {
-
-            UserDefaults.standard.set(
+            save(
                 notificationsEnabled,
-                forKey: "notificationsEnabled"
+                forKey: Key.notificationsEnabled
             )
         }
     }
-
 
     @Published var playerLayout: PlayerLayout {
-
         didSet {
-
-            UserDefaults.standard.set(
+            save(
                 playerLayout.rawValue,
-                forKey: "playerLayout"
+                forKey: Key.playerLayout
             )
         }
     }
 
+    init(
+        defaults: UserDefaults = .standard
+    ) {
+        self.defaults = defaults
 
-    init() {
+        lastStationID = defaults.string(
+            forKey: Key.lastStationID
+        ) ?? ""
 
-        lastStationID =
-            UserDefaults.standard.string(
-                forKey: "lastStationID"
-            )
-            ?? ""
+        recentStationIDs = defaults.stringArray(
+            forKey: Key.recentStationIDs
+        ) ?? []
 
+        favoriteStationIDs = defaults.stringArray(
+            forKey: Key.favoriteStationIDs
+        ) ?? []
 
-        recentStationIDs =
-            UserDefaults.standard.stringArray(
-                forKey: "recentStationIDs"
-            )
-            ?? []
+        volume = defaults.object(
+            forKey: Key.volume
+        ) as? Double ?? 1.0
 
+        isMuted = defaults.bool(
+            forKey: Key.isMuted
+        )
 
-        favoriteStationIDs =
-            UserDefaults.standard.stringArray(
-                forKey: "favoriteStationIDs"
-            )
-            ?? []
-
-
-        volume =
-            UserDefaults.standard.object(
-                forKey: "volume"
-            ) as? Double
-            ?? 1.0
-
-
-        isMuted =
-            UserDefaults.standard.bool(
-                forKey: "isMuted"
-            )
-
-
-        if UserDefaults.standard.object(
-            forKey: "notificationsEnabled"
+        if defaults.object(
+            forKey: Key.notificationsEnabled
         ) == nil {
-
             notificationsEnabled = true
-
         } else {
-
-            notificationsEnabled =
-                UserDefaults.standard.bool(
-                    forKey: "notificationsEnabled"
-                )
+            notificationsEnabled = defaults.bool(
+                forKey: Key.notificationsEnabled
+            )
         }
 
+        playerLayout = PlayerLayout(
+            rawValue: defaults.string(
+                forKey: Key.playerLayout
+            ) ?? ""
+        ) ?? .classic
+    }
 
-        if let rawValue =
-            UserDefaults.standard.string(
-                forKey: "playerLayout"
-            ),
-            let layout =
-                PlayerLayout(
-                    rawValue: rawValue
-                )
-        {
-
-            playerLayout = layout
-
-        } else {
-
-            playerLayout = .classic
-        }
+    private func save<T>(
+        _ value: T,
+        forKey key: String
+    ) {
+        defaults.set(
+            value,
+            forKey: key
+        )
     }
 }

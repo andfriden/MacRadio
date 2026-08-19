@@ -17,13 +17,7 @@ extension RadioPlayer {
         cancelStallDetection()
         reconnectAttempts = 0
 
-        resetPlayerObservers()
-
-        player?.pause()
-        player = nil
-        playerItem = nil
-
-        metadataService.stop()
+        resetPlayback()
 
         currentStation = station
         currentTrack = nil
@@ -54,7 +48,6 @@ extension RadioPlayer {
 
     func toggle() {
         switch state {
-
         case .playing:
             pause()
 
@@ -65,11 +58,13 @@ extension RadioPlayer {
             retry()
 
         default:
-            if let station = currentStation {
-                play(
-                    station: station
-                )
+            guard let station = currentStation else {
+                return
             }
+
+            play(
+                station: station
+            )
         }
     }
 
@@ -107,13 +102,7 @@ extension RadioPlayer {
         cancelStallDetection()
         reconnectAttempts = 0
 
-        resetPlayerObservers()
-
-        player?.pause()
-        player = nil
-        playerItem = nil
-
-        metadataService.stop()
+        resetPlayback()
 
         currentTrack = nil
         state = .connecting
@@ -135,17 +124,10 @@ extension RadioPlayer {
         cancelStallDetection()
         reconnectAttempts = 0
 
-        resetPlayerObservers()
-
-        player?.pause()
-        player = nil
-        playerItem = nil
-
-        metadataService.stop()
+        resetPlayback()
 
         currentStation = nil
         currentTrack = nil
-
         state = .stopped
     }
 
@@ -154,28 +136,25 @@ extension RadioPlayer {
         cancelStallDetection()
         reconnectAttempts = 0
 
-        if currentStation != nil {
-            state = .connecting
-        } else {
-            state = .stopped
-        }
+        state = currentStation == nil
+            ? .stopped
+            : .connecting
     }
 
     // MARK: - Player Setup
 
-    func preparePlayer(
+     func preparePlayer(
         for station: RadioStation
     ) -> AVPlayer {
         let item = AVPlayerItem(
             url: station.streamURL
         )
 
-        playerItem = item
-
         let newPlayer = AVPlayer(
             playerItem: item
         )
 
+        playerItem = item
         player = newPlayer
 
         observe(
@@ -190,5 +169,18 @@ extension RadioPlayer {
         )
 
         return newPlayer
+    }
+
+    // MARK: - Player Reset
+
+     func resetPlayback() {
+        resetPlayerObservers()
+
+        player?.pause()
+
+        player = nil
+        playerItem = nil
+
+        metadataService.stop()
     }
 }
