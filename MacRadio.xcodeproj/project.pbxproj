@@ -13,6 +13,9 @@
 		BA70988C3033484200946EBA /* MediaCommandService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA70988B3033484200946EBA /* MediaCommandService.swift */; };
 		BA70988E30334E7200946EBA /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA70988D30334E7200946EBA /* NotificationService.swift */; };
 		BA7098903033631000946EBA /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA70988F3033631000946EBA /* SettingsView.swift */; };
+		BA80502630361773006EE1AC /* StationStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA80502530361773006EE1AC /* StationStorage.swift */; };
+		BA805028303618A3006EE1AC /* StationManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA805027303618A3006EE1AC /* StationManagementView.swift */; };
+		BA80502A3036190D006EE1AC /* StationEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8050293036190D006EE1AC /* StationEditorView.swift */; };
 		BA84C13530311C2A00F76186 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA84C12A30311C2A00F76186 /* AppState.swift */; };
 		BA84C13630311C2A00F76186 /* RadioStation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA84C12430311C2A00F76186 /* RadioStation.swift */; };
 		BA84C13730311C2A00F76186 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA84C11E30311C2A00F76186 /* MenuBarView.swift */; };
@@ -45,6 +48,9 @@
 		BA70988B3033484200946EBA /* MediaCommandService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaCommandService.swift; sourceTree = "<group>"; };
 		BA70988D30334E7200946EBA /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		BA70988F3033631000946EBA /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		BA80502530361773006EE1AC /* StationStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationStorage.swift; sourceTree = "<group>"; };
+		BA805027303618A3006EE1AC /* StationManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationManagementView.swift; sourceTree = "<group>"; };
+		BA8050293036190D006EE1AC /* StationEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationEditorView.swift; sourceTree = "<group>"; };
 		BA84C11A30311C2A00F76186 /* ICYMetadataReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICYMetadataReader.swift; sourceTree = "<group>"; };
 		BA84C11C30311C2A00F76186 /* RadioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioPlayer.swift; sourceTree = "<group>"; };
 		BA84C11E30311C2A00F76186 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
@@ -106,6 +112,8 @@
 			children = (
 				BA84C14930311D2400F76186 /* AppSettings.swift */,
 				BA70988F3033631000946EBA /* SettingsView.swift */,
+				BA805027303618A3006EE1AC /* StationManagementView.swift */,
+				BA8050293036190D006EE1AC /* StationEditorView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -137,6 +145,7 @@
 			children = (
 				BA84C12530311C2A00F76186 /* StationManager.swift */,
 				BA84C12B30311C2A00F76186 /* StationLoader.swift */,
+				BA80502530361773006EE1AC /* StationStorage.swift */,
 			);
 			path = Stations;
 			sourceTree = "<group>";
@@ -310,10 +319,12 @@
 				BA84C13530311C2A00F76186 /* AppState.swift in Sources */,
 				BA84C13630311C2A00F76186 /* RadioStation.swift in Sources */,
 				BA84C13730311C2A00F76186 /* MenuBarView.swift in Sources */,
+				BA805028303618A3006EE1AC /* StationManagementView.swift in Sources */,
 				BA7098903033631000946EBA /* SettingsView.swift in Sources */,
 				BA84C13830311C2A00F76186 /* StationManager.swift in Sources */,
 				BA84C13930311C2A00F76186 /* MetadataService.swift in Sources */,
 				BA84C14E3031465600F76186 /* PlayerStatusView.swift in Sources */,
+				BA80502630361773006EE1AC /* StationStorage.swift in Sources */,
 				BAEE4D123031DFB60003242E /* MenuBarStationListView.swift in Sources */,
 				BA70988E30334E7200946EBA /* NotificationService.swift in Sources */,
 				BA70987F3033348100946EBA /* RadioPlayer+Recovery.swift in Sources */,
@@ -328,6 +339,7 @@
 				BA84C14130311C2A00F76186 /* StationLoader.swift in Sources */,
 				BA84C14A30311D2400F76186 /* AppSettings.swift in Sources */,
 				BA89987E3033C2700030DE7B /* PlayerLayout.swift in Sources */,
+				BA80502A3036190D006EE1AC /* StationEditorView.swift in Sources */,
 				BA8998803033D28C0030DE7B /* ArtworkPulseModifier.swift in Sources */,
 				BA70987B3033344200946EBA /* RadioPlayer+Playback.swift in Sources */,
 				BA84C14430311C2A00F76186 /* Track.swift in Sources */,
