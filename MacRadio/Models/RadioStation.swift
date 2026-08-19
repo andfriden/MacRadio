@@ -13,6 +13,8 @@ struct RadioStation: Identifiable, Codable, Equatable {
     let artworkURL: URL?
     let country: String?
     let tags: [String]?
+    let description: String?
+    let websiteURL: URL?
     var isFavorite: Bool
 
     init(
@@ -23,6 +25,8 @@ struct RadioStation: Identifiable, Codable, Equatable {
         artworkURL: URL? = nil,
         country: String? = nil,
         tags: [String]? = [],
+        description: String? = nil,
+        websiteURL: URL? = nil,
         isFavorite: Bool = false
     ) {
         self.id = id
@@ -32,6 +36,8 @@ struct RadioStation: Identifiable, Codable, Equatable {
         self.artworkURL = artworkURL
         self.country = country
         self.tags = tags
+        self.description = description
+        self.websiteURL = websiteURL
         self.isFavorite = isFavorite
     }
 
@@ -43,6 +49,8 @@ struct RadioStation: Identifiable, Codable, Equatable {
         case artworkURL
         case country
         case tags
+        case description
+        case websiteURL
         case isFavorite
     }
 
@@ -86,6 +94,16 @@ struct RadioStation: Identifiable, Codable, Equatable {
         tags = try container.decodeIfPresent(
             [String].self,
             forKey: .tags
+        )
+
+        description = try container.decodeIfPresent(
+            String.self,
+            forKey: .description
+        )
+
+        websiteURL = try container.decodeIfPresent(
+            URL.self,
+            forKey: .websiteURL
         )
 
         isFavorite = try container.decodeIfPresent(

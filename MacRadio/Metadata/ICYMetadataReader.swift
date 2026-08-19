@@ -5,6 +5,18 @@
 
 import Foundation
 
+struct ICYStreamInfo {
+    let name: String?
+    let genre: String?
+    let description: String?
+    let websiteURL: URL?
+    let contentType: String?
+    let bitrate: Int?
+    let sampleRate: Int?
+    let channels: Int?
+    let metadataInterval: Int
+}
+
 final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
 
     private var session: URLSession?
@@ -17,6 +29,8 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
     // This prevents callbacks from an old URLSession from reaching the current stream.
     private var sessionID = UUID()
 
+    private var probeCompletion: ((ICYStreamInfo?) -> Void)?
+
     var onMetadataUpdate: ((String) -> Void)?
 
     // MARK: - Start
@@ -26,6 +40,48 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
     ) {
         stop()
 
+        sessionID = UUID()
+        resetBufferState()
+
+        var request = URLRequest(
+            url: url
+        )
+
+        request.setValue(
+            "1",
+            forHTTPHeaderField: "Icy-MetaData"
+        )
+
+        let configuration = URLSessionConfiguration.default
+        let delegateQueue = OperationQueue()
+
+        delegateQueue.maxConcurrentOperationCount = 1
+
+        let newSession = URLSession(
+            configuration: configuration,
+            delegate: self,
+            delegateQueue: delegateQueue
+        )
+
+        let newTask = newSession.dataTask(
+            with: request
+        )
+
+        session = newSession
+        task = newTask
+
+        newTask.resume()
+    }
+
+    // MARK: - Probe
+
+    func probe(
+        url: URL,
+        completion: @escaping (ICYStreamInfo?) -> Void
+    ) {
+        stop()
+
+        probeCompletion = completion
         sessionID = UUID()
         resetBufferState()
 
@@ -70,6 +126,8 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         task = nil
         session = nil
 
+        probeCompletion = nil
+
         resetBufferState()
     }
 
@@ -84,15 +142,42 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         ) -> Void
     ) {
         guard session === self.session,
-              dataTask === task else {
+              dataTask === self.task else {
             completionHandler(.cancel)
             return
         }
 
-        if let response = response as? HTTPURLResponse {
-            metadataInterval = icyMetadataInterval(
+        guard let response = response as? HTTPURLResponse else {
+            completionHandler(.allow)
+            return
+        }
+
+        metadataInterval = icyMetadataInterval(
+            from: response
+        )
+
+        if probeCompletion != nil {
+            let streamInfo = makeStreamInfo(
                 from: response
             )
+
+            let completion = probeCompletion
+
+            probeCompletion = nil
+
+            completionHandler(.cancel)
+
+            self.task?.cancel()
+            self.session?.invalidateAndCancel()
+
+            self.task = nil
+            self.session = nil
+
+            DispatchQueue.main.async {
+                completion?(streamInfo)
+            }
+
+            return
         }
 
         completionHandler(.allow)
@@ -106,7 +191,7 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         didReceive data: Data
     ) {
         guard session === self.session,
-              dataTask === task,
+              dataTask === self.task,
               !data.isEmpty else {
             return
         }
@@ -173,7 +258,7 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
                 in: .whitespacesAndNewlines
                     .union(.controlCharacters)
             )
-
+        print("ICY RAW METADATA:", text)
         guard !text.isEmpty,
               let title = extractStreamTitle(
                   from: text
@@ -299,40 +384,139 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
     private func icyMetadataInterval(
         from response: HTTPURLResponse
     ) -> Int {
+        guard let value = headerValue(
+            "icy-metaint",
+            from: response
+        ) else {
+            return 0
+        }
+
+        return max(
+            0,
+            Int(value) ?? 0
+        )
+    }
+
+    private func makeStreamInfo(
+        from response: HTTPURLResponse
+    ) -> ICYStreamInfo {
+        let audioInfo = headerValue(
+            "icy-audio-info",
+            from: response
+        )
+
+        return ICYStreamInfo(
+            name: headerValue(
+                "icy-name",
+                from: response
+            ),
+            genre: headerValue(
+                "icy-genre",
+                from: response
+            ),
+            description: headerValue(
+                "icy-description",
+                from: response
+            ),
+            websiteURL: URL(
+                string:
+                    headerValue(
+                        "icy-url",
+                        from: response
+                    ) ?? ""
+            ),
+            contentType: headerValue(
+                "content-type",
+                from: response
+            ),
+            bitrate: audioInfoValue(
+                "bitrate",
+                from: audioInfo
+            ),
+            sampleRate: audioInfoValue(
+                "samplerate",
+                from: audioInfo
+            ),
+            channels: audioInfoValue(
+                "channels",
+                from: audioInfo
+            ),
+            metadataInterval: metadataInterval
+        )
+    }
+
+    private func headerValue(
+        _ name: String,
+        from response: HTTPURLResponse
+    ) -> String? {
         for (key, value) in response.allHeaderFields {
             guard String(
                 describing: key
             )
-            .caseInsensitiveCompare(
-                "icy-metaint"
-            ) == .orderedSame else {
+            .caseInsensitiveCompare(name) == .orderedSame else {
                 continue
             }
 
-            if let stringValue = value as? String,
-               let interval = Int(
-                   stringValue.trimmingCharacters(
-                       in: .whitespacesAndNewlines
-                   )
-               ) {
-                return max(0, interval)
-            }
+            let stringValue = String(
+                describing: value
+            )
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
 
-            if let number = value as? NSNumber {
-                return max(
-                    0,
-                    number.intValue
-                )
-            }
+            return stringValue.isEmpty
+                ? nil
+                : stringValue
         }
 
-        return 0
+        return nil
+    }
+
+    private func audioInfoValue(
+        _ name: String,
+        from value: String?
+    ) -> Int? {
+        guard let value else {
+            return nil
+        }
+
+        for component in value.split(
+            separator: ";"
+        ) {
+            let parts = component.split(
+                separator: "=",
+                maxSplits: 1
+            )
+
+            guard parts.count == 2,
+                  parts[0]
+                    .trimmingCharacters(
+                        in: .whitespaces
+                    )
+                    .caseInsensitiveCompare(name)
+                    == .orderedSame,
+                  let number = Int(
+                      parts[1]
+                        .trimmingCharacters(
+                            in: .whitespaces
+                        )
+                  ) else {
+                continue
+            }
+
+            return number
+        }
+
+        return nil
     }
 
     // MARK: - State
 
     private func resetBufferState() {
         metadataInterval = 0
-        buffer.removeAll(keepingCapacity: true)
+
+        buffer.removeAll(
+            keepingCapacity: true
+        )
     }
 }
