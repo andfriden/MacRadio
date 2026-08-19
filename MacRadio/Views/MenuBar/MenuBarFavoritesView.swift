@@ -32,8 +32,7 @@ struct MenuBarFavoritesView: View {
 
                         Button {
 
-                            appState.stationManager.select(station)
-                            appState.player.play(station: station)
+                            appState.playStation(station)
 
                         } label: {
 

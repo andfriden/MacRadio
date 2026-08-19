@@ -6,45 +6,31 @@
 import Foundation
 import Combine
 
-
 final class AppState: ObservableObject {
-
     static let shared = AppState()
 
-
     @Published var settings: AppSettings
-
     @Published var player: RadioPlayer
-
     @Published var stationManager: StationManager
-
     @Published var artworkService: ArtworkService
 
-
     let mediaCommandService: MediaCommandService
-
     let notificationService: NotificationService
-
 
     private var cancellables =
         Set<AnyCancellable>()
 
-
     private init() {
-
         let settings =
             AppSettings()
 
-
         let artworkService =
             ArtworkService()
-
 
         let stationManager =
             StationManager(
                 settings: settings
             )
-
 
         let player =
             RadioPlayer(
@@ -52,7 +38,6 @@ final class AppState: ObservableObject {
                 artworkService:
                     artworkService
             )
-
 
         self.settings =
             settings
@@ -65,7 +50,6 @@ final class AppState: ObservableObject {
 
         self.player =
             player
-
 
         self.mediaCommandService =
             MediaCommandService(
@@ -86,7 +70,6 @@ final class AppState: ObservableObject {
                         return
                     }
 
-
                     player.play(
                         station: station
                     )
@@ -105,13 +88,11 @@ final class AppState: ObservableObject {
                         return
                     }
 
-
                     player.play(
                         station: station
                     )
                 }
             )
-
 
         self.notificationService =
             NotificationService(
@@ -119,18 +100,14 @@ final class AppState: ObservableObject {
                 settings: settings
             )
 
-
         print(
             "Stations loaded:",
             stationManager.stations.count
         )
 
-
         player.objectWillChange
             .sink { [weak self] _ in
-
                 DispatchQueue.main.async {
-
                     self?
                         .objectWillChange
                         .send()
@@ -139,13 +116,10 @@ final class AppState: ObservableObject {
             .store(
                 in: &cancellables
             )
-
 
         stationManager.objectWillChange
             .sink { [weak self] _ in
-
                 DispatchQueue.main.async {
-
                     self?
                         .objectWillChange
                         .send()
@@ -154,13 +128,10 @@ final class AppState: ObservableObject {
             .store(
                 in: &cancellables
             )
-
 
         settings.objectWillChange
             .sink { [weak self] _ in
-
                 DispatchQueue.main.async {
-
                     self?
                         .objectWillChange
                         .send()
@@ -169,19 +140,29 @@ final class AppState: ObservableObject {
             .store(
                 in: &cancellables
             )
-
 
         if let station =
             stationManager.currentStation
         {
-
             player.currentStation =
                 station
         }
 
-
         mediaCommandService.start()
-
         notificationService.start()
+    }
+
+    // MARK: - Station Playback
+
+    func playStation(
+        _ station: RadioStation
+    ) {
+        stationManager.select(
+            station
+        )
+
+        player.play(
+            station: station
+        )
     }
 }

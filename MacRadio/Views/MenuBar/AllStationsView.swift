@@ -250,8 +250,7 @@ struct AllStationsView: View {
 
     private func select(_ station: RadioStation) {
 
-        appState.stationManager.select(station)
-        appState.player.play(station: station)
+        appState.playStation(station)
         isPresented = false
     }
 

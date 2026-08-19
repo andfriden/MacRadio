@@ -84,10 +84,7 @@ struct StationRowView: View {
             Rectangle()
         )
         .onTapGesture {
-
-            stationManager.select(
-                station
-            )
+            AppState.shared.playStation(station)
         }
    }
 }
