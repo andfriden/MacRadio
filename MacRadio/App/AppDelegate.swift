@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupPopover() {
         popover = NSPopover()
-        popover.behavior = .transient
+        popover.behavior = .semitransient
 
         popover.contentSize = NSSize(
             width: 320,

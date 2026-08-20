@@ -6,7 +6,9 @@
 import SwiftUI
 
 struct MenuBarStationListView: View {
+
     @EnvironmentObject private var appState: AppState
+    @Environment(\.openSettings) private var openSettings
 
     @State private var showingAllStations = false
 
@@ -35,7 +37,7 @@ struct MenuBarStationListView: View {
                 recentStationsList
             }
 
-            allStationsButton
+            navigationButtons
         }
     }
 
@@ -75,20 +77,28 @@ struct MenuBarStationListView: View {
             .padding(.vertical, 4)
     }
 
-    // MARK: - All Stations
+    // MARK: - Navigation
+
+    private var navigationButtons: some View {
+        HStack(spacing: 8) {
+            allStationsButton
+
+            settingsButton
+        }
+    }
 
     private var allStationsButton: some View {
         Button {
             showingAllStations = true
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(
                     systemName:
                         "dot.radiowaves.left.and.right"
                 )
                 .font(
                     .system(
-                        size: 13,
+                        size: 12,
                         weight: .semibold
                     )
                 )
@@ -109,13 +119,54 @@ struct MenuBarStationListView: View {
                 )
                 .font(
                     .system(
-                        size: 10,
+                        size: 9,
                         weight: .bold
                     )
                 )
                 .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(
+                    cornerRadius: 11,
+                    style: .continuous
+                )
+                .fill(
+                    Color.white.opacity(0.045)
+                )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var settingsButton: some View {
+        Button {
+            openSettings()
+        } label: {
+            HStack(spacing: 8) {
+                Image(
+                    systemName: "gearshape"
+                )
+                .font(
+                    .system(
+                        size: 12,
+                        weight: .semibold
+                    )
+                )
+                .foregroundStyle(.secondary)
+
+                Text("Settings")
+                    .font(
+                        .system(
+                            .subheadline,
+                            design: .rounded
+                        )
+                    )
+
+                Spacer()
+            }
+            .padding(.horizontal, 10)
             .padding(.vertical, 9)
             .background(
                 RoundedRectangle(
@@ -156,7 +207,8 @@ struct MenuBarStationListView: View {
         } label: {
             HStack(spacing: 9) {
                 Image(
-                    systemName: current
+                    systemName:
+                        current
                         ? "checkmark.circle.fill"
                         : "clock"
                 )
@@ -168,8 +220,8 @@ struct MenuBarStationListView: View {
                 )
                 .foregroundStyle(
                     current
-                        ? .green
-                        : .secondary
+                    ? .green
+                    : .secondary
                 )
                 .frame(width: 18)
 
@@ -197,7 +249,8 @@ struct MenuBarStationListView: View {
             )
         } label: {
             Image(
-                systemName: isFavorite
+                systemName:
+                    isFavorite
                     ? "star.fill"
                     : "star"
             )
@@ -209,15 +262,15 @@ struct MenuBarStationListView: View {
             )
             .foregroundStyle(
                 isFavorite
-                    ? .yellow
-                    : .secondary
+                ? .yellow
+                : .secondary
             )
         }
         .buttonStyle(.plain)
         .help(
             isFavorite
-                ? "Remove from favorites"
-                : "Add to favorites"
+            ? "Remove from favorites"
+            : "Add to favorites"
         )
     }
 
@@ -227,7 +280,9 @@ struct MenuBarStationListView: View {
         _ station: RadioStation
     ) {
         appState.stationManager.select(station)
-        appState.player.play(station: station)
+        appState.player.play(
+            station: station
+        )
     }
 
     private func isCurrent(

@@ -80,8 +80,8 @@ struct SettingsView: View {
                 )
         }
         .frame(
-            width: 760,
-            height: 520
+            width: 520,
+            height: 360
         )
     }
 
