@@ -6,20 +6,15 @@
 import SwiftUI
 import AppKit
 
-
 struct PlayerStatusView: View {
 
-    @EnvironmentObject var appState: AppState
+    @EnvironmentObject private var appState: AppState
 
     @ObservedObject var player: RadioPlayer
-
     @ObservedObject var artworkService: ArtworkService
 
-
     var body: some View {
-
         switch appState.settings.playerLayout {
-
         case .classic:
             classicLayout
 
@@ -28,32 +23,35 @@ struct PlayerStatusView: View {
         }
     }
 
-
     // MARK: - Classic
 
     private var classicLayout: some View {
-
         VStack(spacing: 12) {
-
             artworkView(
                 width: 176,
                 height: 176
             )
 
             classicTrackInfo
+
+            PlayerControlsView(
+                player: player,
+                settings: appState.settings,
+                layout: .classic,
+                statusColor: playerStatusColor,
+                previousStation: previousStation,
+                nextStation: nextStation
+            )
         }
     }
-
 
     // MARK: - Compact
 
     private var compactLayout: some View {
-
         HStack(
             alignment: .top,
             spacing: 12
         ) {
-
             artworkView(
                 width: 88,
                 height: 88
@@ -63,12 +61,20 @@ struct PlayerStatusView: View {
                 alignment: .leading,
                 spacing: 7
             ) {
-
                 compactTrackInfo
 
-                compactPlaybackControls
-
-                compactVolumeControls
+                PlayerControlsView(
+                    player: player,
+                    settings: appState.settings,
+                    layout: .compact,
+                    statusColor: playerStatusColor,
+                    previousStation: previousStation,
+                    nextStation: nextStation
+                )
+                .frame(
+                    maxWidth: .infinity,
+                    alignment: .leading
+                )
             }
             .frame(
                 maxWidth: .infinity,
@@ -77,24 +83,18 @@ struct PlayerStatusView: View {
         }
     }
 
-
     // MARK: - Artwork
 
     private func artworkView(
         width: CGFloat,
         height: CGFloat
     ) -> some View {
-
         Group {
-
             if let image = artworkService.image {
-
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()
-
             } else {
-
                 Image(systemName: "music.note")
                     .font(
                         .system(
@@ -128,7 +128,6 @@ struct PlayerStatusView: View {
             )
         )
         .overlay {
-
             RoundedRectangle(
                 cornerRadius:
                     width >= 120
@@ -147,13 +146,10 @@ struct PlayerStatusView: View {
         )
     }
 
-
-    // MARK: - Classic Track Info
+    // MARK: - Track Info
 
     private var classicTrackInfo: some View {
-
         VStack(spacing: 4) {
-
             Text(
                 player.currentTitle.isEmpty
                 ? stateTitle
@@ -169,7 +165,6 @@ struct PlayerStatusView: View {
             .lineLimit(1)
             .truncationMode(.tail)
 
-
             Text(
                 player.currentArtist.isEmpty
                 ? " "
@@ -179,7 +174,6 @@ struct PlayerStatusView: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.tail)
-
 
             Text(
                 player.currentStation?.name
@@ -192,7 +186,6 @@ struct PlayerStatusView: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .background {
-
                 Capsule()
                     .fill(
                         Color.white.opacity(0.06)
@@ -206,16 +199,11 @@ struct PlayerStatusView: View {
         )
     }
 
-
-    // MARK: - Compact Track Info
-
     private var compactTrackInfo: some View {
-
         VStack(
             alignment: .leading,
             spacing: 4
         ) {
-
             Text(
                 player.currentTitle.isEmpty
                 ? stateTitle
@@ -231,7 +219,6 @@ struct PlayerStatusView: View {
             .lineLimit(1)
             .truncationMode(.tail)
 
-
             Text(
                 player.currentArtist.isEmpty
                 ? " "
@@ -241,7 +228,6 @@ struct PlayerStatusView: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.tail)
-
 
             Text(
                 player.currentStation?.name
@@ -259,210 +245,10 @@ struct PlayerStatusView: View {
         )
     }
 
-
-    // MARK: - Compact Playback
-
-    private var compactPlaybackControls: some View {
-
-        HStack(spacing: 6) {
-
-            compactPlaybackButton(
-                systemName: "backward.fill",
-                action: previousStation
-            )
-
-
-            Button {
-
-                appState.player.toggle()
-
-            } label: {
-
-                Image(
-                    systemName:
-                        playPauseIcon
-                )
-                .font(
-                    .system(
-                        size: 11,
-                        weight: .bold
-                    )
-                )
-                .frame(
-                    width: 44,
-                    height: 30
-                )
-                .background {
-
-                    RoundedRectangle(
-                        cornerRadius: 8,
-                        style: .continuous
-                    )
-                    .fill(
-                        Color.white.opacity(0.11)
-                    )
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(isPlayerBusy)
-            .opacity(
-                isPlayerBusy
-                ? 0.55
-                : 1
-            )
-
-
-            compactPlaybackButton(
-                systemName: "forward.fill",
-                action: nextStation
-            )
-        }
-        .frame(
-            maxWidth: .infinity,
-            alignment: .center
-        )
-    }
-
-
-    private func compactPlaybackButton(
-        systemName: String,
-        action: @escaping () -> Void
-    ) -> some View {
-
-        Button(
-            action: action
-        ) {
-
-            Image(
-                systemName: systemName
-            )
-            .font(
-                .system(
-                    size: 10,
-                    weight: .bold
-                )
-            )
-            .frame(
-                width: 30,
-                height: 30
-            )
-            .background {
-
-                RoundedRectangle(
-                    cornerRadius: 8,
-                    style: .continuous
-                )
-                .fill(
-                    Color.white.opacity(0.08)
-                )
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-
-    // MARK: - Compact Volume
-
-    private var compactVolumeControls: some View {
-
-        HStack(spacing: 7) {
-
-            Button {
-
-                appState.player.toggleMute()
-
-            } label: {
-
-                Image(
-                    systemName:
-                        appState.settings.isMuted
-                        ? "speaker.slash.fill"
-                        : "speaker.wave.1.fill"
-                )
-                .font(
-                    .system(
-                        size: 10,
-                        weight: .semibold
-                    )
-                )
-                .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-
-
-            Slider(
-                value:
-                    $appState.settings.volume,
-                in: 0...1
-            )
-            .tint(.secondary)
-
-
-            Text(
-                "\(Int(appState.settings.volume * 100))%"
-            )
-            .font(
-                .caption2.monospacedDigit()
-            )
-            .foregroundStyle(.secondary)
-            .frame(
-                width: 29,
-                alignment: .trailing
-            )
-        }
-    }
-
-
-    // MARK: - Player State
-
-    private var isPlayerBusy: Bool {
-
-        switch player.state {
-
-        case .connecting,
-             .buffering,
-             .reconnecting:
-
-            return true
-
-        case .stopped,
-             .playing,
-             .paused,
-             .failed:
-
-            return false
-        }
-    }
-
-
-    private var playPauseIcon: String {
-
-        switch player.state {
-
-        case .playing:
-            return "pause.fill"
-
-        case .connecting,
-             .buffering:
-            return "hourglass"
-
-        case .reconnecting:
-            return "arrow.clockwise"
-
-        case .failed:
-            return "exclamationmark.triangle"
-
-        case .paused,
-             .stopped:
-            return "play.fill"
-        }
-    }
-
+    // MARK: - State
 
     private var stateTitle: String {
-
         switch player.state {
-
         case .connecting:
             return "Connecting…"
 
@@ -484,31 +270,52 @@ struct PlayerStatusView: View {
         }
     }
 
+    private var playerStatusColor: Color {
+        switch player.state {
+        case .playing:
+            return .green
+
+        case .connecting:
+            return .blue
+
+        case .buffering:
+            return .yellow
+
+        case .reconnecting:
+            return .orange
+
+        case .failed:
+            return .red
+
+        case .paused,
+             .stopped:
+            return .secondary
+        }
+    }
 
     // MARK: - Station Navigation
 
     private func nextStation() {
-
-        if let station =
+        guard let station =
             appState.stationManager.nextStation()
-        {
-
-            appState.player.play(
-                station: station
-            )
+        else {
+            return
         }
+
+        appState.player.play(
+            station: station
+        )
     }
 
-
     private func previousStation() {
-
-        if let station =
+        guard let station =
             appState.stationManager.previousStation()
-        {
-
-            appState.player.play(
-                station: station
-            )
+        else {
+            return
         }
+
+        appState.player.play(
+            station: station
+        )
     }
 }

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BA548E7030374BF70090A233 /* PlayerControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA548E6F30374BF70090A233 /* PlayerControlsView.swift */; };
 		BA70987B3033344200946EBA /* RadioPlayer+Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA70987A3033344200946EBA /* RadioPlayer+Playback.swift */; };
 		BA70987D3033346600946EBA /* RadioPlayer+Volume.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA70987C3033346600946EBA /* RadioPlayer+Volume.swift */; };
 		BA70987F3033348100946EBA /* RadioPlayer+Recovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA70987E3033348100946EBA /* RadioPlayer+Recovery.swift */; };
@@ -42,6 +43,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		BA548E6F30374BF70090A233 /* PlayerControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerControlsView.swift; sourceTree = "<group>"; };
 		BA70987A3033344200946EBA /* RadioPlayer+Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadioPlayer+Playback.swift"; sourceTree = "<group>"; };
 		BA70987C3033346600946EBA /* RadioPlayer+Volume.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadioPlayer+Volume.swift"; sourceTree = "<group>"; };
 		BA70987E3033348100946EBA /* RadioPlayer+Recovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadioPlayer+Recovery.swift"; sourceTree = "<group>"; };
@@ -136,6 +138,7 @@
 				BA84C14D3031465600F76186 /* PlayerStatusView.swift */,
 				BA89987D3033C2700030DE7B /* PlayerLayout.swift */,
 				BA89987F3033D28C0030DE7B /* ArtworkPulseModifier.swift */,
+				BA548E6F30374BF70090A233 /* PlayerControlsView.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -322,6 +325,7 @@
 				BA805028303618A3006EE1AC /* StationManagementView.swift in Sources */,
 				BA7098903033631000946EBA /* SettingsView.swift in Sources */,
 				BA84C13830311C2A00F76186 /* StationManager.swift in Sources */,
+				BA548E7030374BF70090A233 /* PlayerControlsView.swift in Sources */,
 				BA84C13930311C2A00F76186 /* MetadataService.swift in Sources */,
 				BA84C14E3031465600F76186 /* PlayerStatusView.swift in Sources */,
 				BA80502630361773006EE1AC /* StationStorage.swift in Sources */,
