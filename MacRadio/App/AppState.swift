@@ -15,7 +15,6 @@ final class AppState: ObservableObject {
     let player: RadioPlayer
     let stationManager: StationManager
     let artworkService: ArtworkService
-
     let mediaCommandService: MediaCommandService
     let notificationService: NotificationService
 
@@ -36,11 +35,23 @@ final class AppState: ObservableObject {
         self.mediaCommandService = mediaCommandService
         self.notificationService = notificationService
 
-        bindObjectChanges(from: player)
-        bindObjectChanges(from: stationManager)
-        bindObjectChanges(from: settings)
+        bindObjectChanges(
+            from: player
+        )
+
+        bindObjectChanges(
+            from: stationManager
+        )
+
+        bindObjectChanges(
+            from: settings
+        )
 
         restoreCurrentStation()
+
+        if settings.restoreLastStationOnLaunch {
+            restoreAndPlayLastStation()
+        }
 
         mediaCommandService.start()
         notificationService.start()
@@ -48,10 +59,13 @@ final class AppState: ObservableObject {
 
     convenience init() {
         let settings = AppSettings()
+
         let artworkService = ArtworkService()
+
         let stationManager = StationManager(
             settings: settings
         )
+
         let player = RadioPlayer(
             settings: settings,
             artworkService: artworkService
@@ -61,18 +75,26 @@ final class AppState: ObservableObject {
             player: player,
             artworkService: artworkService,
             nextStation: {
-                guard let station = stationManager.nextStation() else {
+                guard let station =
+                    stationManager.nextStation()
+                else {
                     return
                 }
 
-                player.play(station: station)
+                player.play(
+                    station: station
+                )
             },
             previousStation: {
-                guard let station = stationManager.previousStation() else {
+                guard let station =
+                    stationManager.previousStation()
+                else {
                     return
                 }
 
-                player.play(station: station)
+                player.play(
+                    station: station
+                )
             }
         )
 
@@ -92,11 +114,25 @@ final class AppState: ObservableObject {
     }
 
     private func restoreCurrentStation() {
-        guard let station = stationManager.currentStation else {
+        guard let station =
+            stationManager.currentStation
+        else {
             return
         }
 
         player.currentStation = station
+    }
+
+    private func restoreAndPlayLastStation() {
+        guard let station =
+            stationManager.currentStation
+        else {
+            return
+        }
+
+        player.play(
+            station: station
+        )
     }
 
     // AppState forwards changes from its shared services because
@@ -105,10 +141,14 @@ final class AppState: ObservableObject {
         from object: Object
     ) {
         object.objectWillChange
-            .receive(on: DispatchQueue.main)
+            .receive(
+                on: DispatchQueue.main
+            )
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
-            .store(in: &cancellables)
+            .store(
+                in: &cancellables
+            )
     }
 }

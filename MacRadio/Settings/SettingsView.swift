@@ -6,106 +6,201 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @EnvironmentObject private var appState: AppState
 
-    @State private var showingStations = false
+    private enum Section: String, CaseIterable, Identifiable {
+        case general
+        case player
+        case notifications
+        case stations
 
-    var body: some View {
-        Group {
-            if showingStations {
-                stationsView
-            } else {
-                settingsContent
+        var id: Self {
+            self
+        }
+
+        var title: String {
+            switch self {
+            case .general:
+                return "General"
+
+            case .player:
+                return "Player"
+
+            case .notifications:
+                return "Notifications"
+
+            case .stations:
+                return "Stations"
             }
         }
+
+        var systemImage: String {
+            switch self {
+            case .general:
+                return "gearshape"
+
+            case .player:
+                return "play.circle"
+
+            case .notifications:
+                return "bell"
+
+            case .stations:
+                return "radio"
+            }
+        }
+    }
+
+    @EnvironmentObject private var appState: AppState
+
+    @State private var selection: Section = .general
+
+    var body: some View {
+        NavigationSplitView {
+            List(
+                Section.allCases,
+                selection: $selection
+            ) { section in
+                Label(
+                    section.title,
+                    systemImage: section.systemImage
+                )
+                .tag(section)
+            }
+            .listStyle(.sidebar)
+            .navigationTitle("Settings")
+            .frame(
+                minWidth: 170
+            )
+        } detail: {
+            detailView
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: .infinity,
+                    alignment: .topLeading
+                )
+        }
         .frame(
-            width: 480,
-            height: 500
+            width: 760,
+            height: 520
         )
     }
 
-    private var settingsContent: some View {
-        Form {
-            Section("Player") {
-                Picker(
-                    "Player Layout",
-                    selection: $appState.settings.playerLayout
-                ) {
-                    ForEach(
-                        PlayerLayout.allCases
-                    ) { layout in
-                        Text(layout.title)
-                            .tag(layout)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
+    @ViewBuilder
+    private var detailView: some View {
+        switch selection {
+        case .general:
+            generalView
 
-            Section("Notifications") {
-                Toggle(
-                    "Enable Notifications",
-                    isOn: $appState.settings.notificationsEnabled
-                )
-            }
+        case .player:
+            playerView
 
-            Section("Stations") {
-                Button {
-                    showingStations = true
-                } label: {
-                    HStack {
-                        Label(
-                            "Manage Stations",
-                            systemImage: "radio"
-                        )
+        case .notifications:
+            notificationsView
 
-                        Spacer()
-
-                        Image(
-                            systemName: "chevron.right"
-                        )
-                        .font(
-                            .system(
-                                size: 11,
-                                weight: .semibold
-                            )
-                        )
-                        .foregroundStyle(.secondary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .formStyle(.grouped)
-        .padding()
-    }
-
-    private var stationsView: some View {
-        VStack(
-            alignment: .leading,
-            spacing: 0
-        ) {
-            HStack {
-                Button {
-                    showingStations = false
-                } label: {
-                    Label(
-                        "Settings",
-                        systemImage: "chevron.left"
-                    )
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-            }
-            .padding(.horizontal)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-
-            Divider()
-
+        case .stations:
             StationManagementView()
                 .environmentObject(appState)
+        }
+    }
+
+    // MARK: - General
+
+    private var generalView: some View {
+        SettingsSectionView(
+            title: "General",
+            description: "General MacRadio settings."
+        ) {
+            Toggle(
+                "Restore Last Station on Launch",
+                isOn:
+                    $appState.settings
+                        .restoreLastStationOnLaunch
+            )
+        }
+    }
+
+    // MARK: - Player
+
+    private var playerView: some View {
+        SettingsSectionView(
+            title: "Player",
+            description: "Choose how the MenuBar player is displayed."
+        ) {
+            Picker(
+                "Player Layout",
+                selection:
+                    $appState.settings.playerLayout
+            ) {
+                ForEach(
+                    PlayerLayout.allCases
+                ) { layout in
+                    Text(layout.title)
+                        .tag(layout)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    // MARK: - Notifications
+
+    private var notificationsView: some View {
+        SettingsSectionView(
+            title: "Notifications",
+            description: "Control notifications for track changes."
+        ) {
+            Toggle(
+                "Enable Notifications",
+                isOn:
+                    $appState.settings
+                        .notificationsEnabled
+            )
+        }
+    }
+}
+
+// MARK: - Section Container
+
+private struct SettingsSectionView<Content: View>: View {
+
+    let title: String
+    let description: String
+
+    @ViewBuilder
+    let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(
+                alignment: .leading,
+                spacing: 24
+            ) {
+                VStack(
+                    alignment: .leading,
+                    spacing: 6
+                ) {
+                    Text(title)
+                        .font(
+                            .system(
+                                .title,
+                                design: .rounded
+                            )
+                            .weight(.semibold)
+                        )
+
+                    Text(description)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                Form {
+                    Section {
+                        content()
+                    }
+                }
+                .formStyle(.grouped)
+            }
+            .padding(28)
         }
     }
 }

@@ -16,37 +16,53 @@ final class AppSettings: ObservableObject {
         static let isMuted = "isMuted"
         static let notificationsEnabled = "notificationsEnabled"
         static let playerLayout = "playerLayout"
+        static let restoreLastStationOnLaunch = "restoreLastStationOnLaunch"
     }
 
     private let defaults: UserDefaults
 
     @Published var lastStationID: String {
         didSet {
-            save(lastStationID, forKey: Key.lastStationID)
+            save(
+                lastStationID,
+                forKey: Key.lastStationID
+            )
         }
     }
 
     @Published var recentStationIDs: [String] {
         didSet {
-            save(recentStationIDs, forKey: Key.recentStationIDs)
+            save(
+                recentStationIDs,
+                forKey: Key.recentStationIDs
+            )
         }
     }
 
     @Published var favoriteStationIDs: [String] {
         didSet {
-            save(favoriteStationIDs, forKey: Key.favoriteStationIDs)
+            save(
+                favoriteStationIDs,
+                forKey: Key.favoriteStationIDs
+            )
         }
     }
 
     @Published var volume: Double {
         didSet {
-            save(volume, forKey: Key.volume)
+            save(
+                volume,
+                forKey: Key.volume
+            )
         }
     }
 
     @Published var isMuted: Bool {
         didSet {
-            save(isMuted, forKey: Key.isMuted)
+            save(
+                isMuted,
+                forKey: Key.isMuted
+            )
         }
     }
 
@@ -64,6 +80,15 @@ final class AppSettings: ObservableObject {
             save(
                 playerLayout.rawValue,
                 forKey: Key.playerLayout
+            )
+        }
+    }
+
+    @Published var restoreLastStationOnLaunch: Bool {
+        didSet {
+            save(
+                restoreLastStationOnLaunch,
+                forKey: Key.restoreLastStationOnLaunch
             )
         }
     }
@@ -108,6 +133,16 @@ final class AppSettings: ObservableObject {
                 forKey: Key.playerLayout
             ) ?? ""
         ) ?? .classic
+
+        if defaults.object(
+            forKey: Key.restoreLastStationOnLaunch
+        ) == nil {
+            restoreLastStationOnLaunch = false
+        } else {
+            restoreLastStationOnLaunch = defaults.bool(
+                forKey: Key.restoreLastStationOnLaunch
+            )
+        }
     }
 
     private func save<T>(
