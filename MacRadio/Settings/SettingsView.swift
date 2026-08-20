@@ -11,22 +11,9 @@ struct SettingsView: View {
     @State private var showingStations = false
 
     var body: some View {
-        NavigationStack {
+        Group {
             if showingStations {
-                StationManagementView()
-                    .environmentObject(appState)
-                    .toolbar {
-                        ToolbarItem(placement: .navigation) {
-                            Button {
-                                showingStations = false
-                            } label: {
-                                Label(
-                                    "Back",
-                                    systemImage: "chevron.left"
-                                )
-                            }
-                        }
-                    }
+                stationsView
             } else {
                 settingsContent
             }
@@ -84,11 +71,41 @@ struct SettingsView: View {
                         )
                         .foregroundStyle(.secondary)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
         .formStyle(.grouped)
         .padding()
+    }
+
+    private var stationsView: some View {
+        VStack(
+            alignment: .leading,
+            spacing: 0
+        ) {
+            HStack {
+                Button {
+                    showingStations = false
+                } label: {
+                    Label(
+                        "Settings",
+                        systemImage: "chevron.left"
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+            }
+            .padding(.horizontal)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+
+            Divider()
+
+            StationManagementView()
+                .environmentObject(appState)
+        }
     }
 }

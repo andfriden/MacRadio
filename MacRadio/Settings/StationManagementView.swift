@@ -6,10 +6,24 @@
 import SwiftUI
 
 struct StationManagementView: View {
+
+    private enum EditorMode: Identifiable {
+        case add
+        case edit(RadioStation)
+
+        var id: String {
+            switch self {
+            case .add:
+                return "add"
+            case .edit(let station):
+                return station.id.uuidString
+            }
+        }
+    }
+
     @EnvironmentObject private var appState: AppState
 
-    @State private var editingStation: RadioStation?
-    @State private var isAddingStation = false
+    @State private var editorMode: EditorMode?
     @State private var stationToDelete: RadioStation?
 
     private var userStations: [RadioStation] {
@@ -33,20 +47,21 @@ struct StationManagementView: View {
         }
         .padding()
         .sheet(
-            isPresented: $isAddingStation
-        ) {
-            StationEditorView(
-                mode: .add
-            )
-            .environmentObject(appState)
-        }
-        .sheet(
-            item: $editingStation
-        ) { station in
-            StationEditorView(
-                mode: .edit(station)
-            )
-            .environmentObject(appState)
+            item: $editorMode
+        ) { mode in
+            switch mode {
+            case .add:
+                StationEditorView(
+                    mode: .add
+                )
+                .environmentObject(appState)
+
+            case .edit(let station):
+                StationEditorView(
+                    mode: .edit(station)
+                )
+                .environmentObject(appState)
+            }
         }
         .confirmationDialog(
             "Delete Station?",
@@ -91,7 +106,7 @@ struct StationManagementView: View {
             Spacer()
 
             Button {
-                isAddingStation = true
+                editorMode = .add
             } label: {
                 Label(
                     "Add Station",
@@ -136,7 +151,7 @@ struct StationManagementView: View {
 
             Menu {
                 Button("Edit") {
-                    editingStation = station
+                    editorMode = .edit(station)
                 }
 
                 Button(
@@ -170,7 +185,7 @@ struct StationManagementView: View {
             )
         } actions: {
             Button("Add Station") {
-                isAddingStation = true
+                editorMode = .add
             }
         }
     }
