@@ -66,7 +66,9 @@ final class MetadataService: ObservableObject {
             return
         }
 
-        guard track != currentTrack else {
+        if let currentTrack,
+           track.artist == currentTrack.artist,
+           track.title == currentTrack.title {
             return
         }
 
@@ -122,24 +124,14 @@ final class MetadataService: ObservableObject {
             return nil
         }
 
-        let parts = normalized
-            .split(
-                separator: "-",
-                maxSplits: 1,
-                omittingEmptySubsequences: true
-            )
-            .map {
-                $0.trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                )
-            }
-
-        guard parts.count == 2 else {
+        guard let split = splitArtistTitle(
+            from: normalized
+        ) else {
             return nil
         }
 
-        let artist = parts[0]
-        let title = parts[1]
+        let artist = split.artist
+        let title = split.title
 
         guard isValidMetadataValue(artist),
               isValidMetadataValue(title) else {
@@ -151,6 +143,47 @@ final class MetadataService: ObservableObject {
             title: title,
             artworkURL: nil
         )
+    }
+
+    // MARK: - Artist / Title Splitting
+
+    /// Splits "Artist - Title", tolerating hyphens inside the artist name
+    /// (e.g. "Jean-Michel Jarre - Oxygène").
+    /// Prefers a dash surrounded by whitespace, then an unspaced en/em dash,
+    /// then a bare hyphen as a last resort.
+    private func splitArtistTitle(
+        from streamTitle: String
+    ) -> (artist: String, title: String)? {
+        let spacedSeparatorPattern = #"\s[-–—]\s"#
+        let bareDashPattern = #"[-–—]"#
+
+        let range: Range<String.Index>
+
+        if let match = streamTitle.range(
+            of: spacedSeparatorPattern,
+            options: .regularExpression
+        ) {
+            range = match
+        } else if let match = streamTitle.range(
+            of: bareDashPattern,
+            options: .regularExpression
+        ) {
+            range = match
+        } else {
+            return nil
+        }
+
+        let artist = streamTitle[..<range.lowerBound]
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+
+        let title = streamTitle[range.upperBound...]
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+
+        return (artist, title)
     }
 
     // MARK: - Validation
