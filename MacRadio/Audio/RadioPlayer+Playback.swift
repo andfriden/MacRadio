@@ -13,25 +13,15 @@ extension RadioPlayer {
     func play(
         station: RadioStation
     ) {
-        cancelReconnect()
-        cancelStallDetection()
         reconnectAttempts = 0
 
-        resetPlayback()
+        teardownCurrentStream()
 
         currentStation = station
-        currentTrack = nil
         state = .connecting
 
-        let newPlayer = preparePlayer(
+        startStream(
             for: station
-        )
-
-        newPlayer.play()
-
-        print(
-            "PLAY:",
-            station.name
         )
     }
 
@@ -98,36 +88,23 @@ extension RadioPlayer {
             return
         }
 
-        cancelReconnect()
-        cancelStallDetection()
         reconnectAttempts = 0
 
-        resetPlayback()
+        teardownCurrentStream()
 
-        currentTrack = nil
         state = .connecting
 
-        let newPlayer = preparePlayer(
+        startStream(
             for: station
-        )
-
-        newPlayer.play()
-
-        print(
-            "PLAYER SYSTEM RESUME:",
-            station.name
         )
     }
 
     func stop() {
-        cancelReconnect()
-        cancelStallDetection()
         reconnectAttempts = 0
 
-        resetPlayback()
+        teardownCurrentStream()
 
         currentStation = nil
-        currentTrack = nil
         state = .stopped
     }
 
@@ -143,7 +120,7 @@ extension RadioPlayer {
 
     // MARK: - Player Setup
 
-     func preparePlayer(
+    func preparePlayer(
         for station: RadioStation
     ) -> AVPlayer {
         let item = AVPlayerItem(
@@ -171,9 +148,9 @@ extension RadioPlayer {
         return newPlayer
     }
 
-    // MARK: - Player Reset
+    // MARK: - Stream Helpers
 
-     func resetPlayback() {
+    func resetPlayback() {
         resetPlayerObservers()
 
         player?.pause()
@@ -182,5 +159,24 @@ extension RadioPlayer {
         playerItem = nil
 
         metadataService.stop()
+    }
+
+    func teardownCurrentStream() {
+        cancelReconnect()
+        cancelStallDetection()
+
+        resetPlayback()
+
+        currentTrack = nil
+    }
+
+    func startStream(
+        for station: RadioStation
+    ) {
+        let newPlayer = preparePlayer(
+            for: station
+        )
+
+        newPlayer.play()
     }
 }

@@ -29,9 +29,8 @@ final class StationStorage {
                 from: data
             )
         } catch {
-            print(
-                "User station loading error:",
-                error
+            defaults.removeObject(
+                forKey: key
             )
 
             return []
@@ -51,10 +50,6 @@ final class StationStorage {
                 forKey: key
             )
         } catch {
-            print(
-                "User station saving error:",
-                error
-            )
         }
     }
 }

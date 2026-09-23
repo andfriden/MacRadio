@@ -7,7 +7,6 @@ final class StationLoader {
             forResource: "stations",
             withExtension: "json"
         ) else {
-            print("stations.json not found")
             return []
         }
 
@@ -19,10 +18,6 @@ final class StationLoader {
                 from: data
             )
         } catch {
-            print(
-                "Station loading error:",
-                error
-            )
             return []
         }
     }

@@ -393,11 +393,11 @@ struct AllStationsView: View {
             return true
         }
 
-        return station.tags?
+        return station.tags
             .contains {
                 $0.lowercased()
                     .contains(query)
-            } == true
+            }
     }
 
     // MARK: - Actions
