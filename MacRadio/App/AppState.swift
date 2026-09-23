@@ -65,35 +65,19 @@ final class AppState: ObservableObject {
                 nextStation: {
                     [weak player, weak stationManager] in
 
-                    guard
-                        let player,
-                        let stationManager,
-                        let station =
-                            stationManager.nextStation()
-                    else {
-                        return
-                    }
-
-                    AppState.play(
-                        station,
-                        with: player
+                    AppState.changeStation(
+                        offset: 1,
+                        player: player,
+                        stationManager: stationManager
                     )
                 },
                 previousStation: {
                     [weak player, weak stationManager] in
 
-                    guard
-                        let player,
-                        let stationManager,
-                        let station =
-                            stationManager.previousStation()
-                    else {
-                        return
-                    }
-
-                    AppState.play(
-                        station,
-                        with: player
+                    AppState.changeStation(
+                        offset: -1,
+                        player: player,
+                        stationManager: stationManager
                     )
                 }
             )
@@ -104,12 +88,6 @@ final class AppState: ObservableObject {
                 player: player,
                 settings: settings
             )
-
-
-        print(
-            "Stations loaded:",
-            stationManager.stations.count
-        )
 
 
         player.objectWillChange
@@ -168,15 +146,20 @@ final class AppState: ObservableObject {
     }
 
 
-    // MARK: - Shared Playback Helper
+    // MARK: - Station Navigation
 
-    private static func play(
-        _ station: RadioStation,
-        with player: RadioPlayer
+    static func changeStation(
+        offset: Int,
+        player: RadioPlayer?,
+        stationManager: StationManager?
     ) {
-
-        player.play(
-            station: station
-        )
+        guard let player, let stationManager else {
+            return
+        }
+        let station = offset > 0
+            ? stationManager.nextStation()
+            : stationManager.previousStation()
+        guard let station else { return }
+        player.play(station: station)
     }
 }

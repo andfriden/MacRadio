@@ -17,16 +17,12 @@ extension RadioPlayer {
     ) {
 
         settings.volume = value
-
-        applyVolume()
     }
 
 
     func toggleMute() {
 
         settings.isMuted.toggle()
-
-        applyVolume()
     }
 
 

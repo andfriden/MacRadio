@@ -15,33 +15,15 @@ extension RadioPlayer {
         station: RadioStation
     ) {
 
-        cancelReconnect()
-        cancelStallDetection()
-
         reconnectAttempts = 0
 
-        resetPlayerObservers()
-
-        player?.pause()
-        player = nil
-        playerItem = nil
-
-        metadataService.stop()
+        teardownCurrentStream()
 
         currentStation = station
-        currentTrack = nil
         state = .connecting
 
-        let newPlayer =
-            preparePlayer(
-                for: station
-            )
-
-        newPlayer.play()
-
-        print(
-            "PLAY:",
-            station.name
+        startStream(
+            for: station
         )
     }
 
@@ -126,54 +108,25 @@ extension RadioPlayer {
             return
         }
 
-        cancelReconnect()
-        cancelStallDetection()
-
         reconnectAttempts = 0
 
-        resetPlayerObservers()
+        teardownCurrentStream()
 
-        player?.pause()
-        player = nil
-        playerItem = nil
-
-        metadataService.stop()
-
-        currentTrack = nil
         state = .connecting
 
-        let newPlayer =
-            preparePlayer(
-                for: station
-            )
-
-        newPlayer.play()
-
-        print(
-            "PLAYER SYSTEM RESUME:",
-            station.name
+        startStream(
+            for: station
         )
     }
 
 
     func stop() {
 
-        cancelReconnect()
-        cancelStallDetection()
-
         reconnectAttempts = 0
 
-        resetPlayerObservers()
-
-        player?.pause()
-        player = nil
-        playerItem = nil
-
-        metadataService.stop()
+        teardownCurrentStream()
 
         currentStation = nil
-        currentTrack = nil
-
         state = .stopped
     }
 
@@ -195,7 +148,7 @@ extension RadioPlayer {
 
     // MARK: - Player Setup
 
-        func preparePlayer(
+    func preparePlayer(
         for station: RadioStation
     ) -> AVPlayer {
 
@@ -223,5 +176,35 @@ extension RadioPlayer {
         )
 
         return newPlayer
+    }
+
+    // MARK: - Stream Lifecycle
+
+    func teardownCurrentStream() {
+
+        cancelReconnect()
+        cancelStallDetection()
+
+        resetPlayerObservers()
+
+        player?.pause()
+        player = nil
+        playerItem = nil
+
+        metadataService.stop()
+
+        currentTrack = nil
+    }
+
+    func startStream(
+        for station: RadioStation
+    ) {
+
+        let newPlayer =
+            preparePlayer(
+                for: station
+            )
+
+        newPlayer.play()
     }
 }

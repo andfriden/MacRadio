@@ -23,9 +23,18 @@ final class StationLoader {
         if fileManager.fileExists(
             atPath: url.path
         ) {
-            return loadUserStations(
-                from: url
-            )
+            let stations =
+                loadUserStations(
+                    from: url
+                )
+
+            if !stations.isEmpty {
+                return stations
+            }
+
+            // File exists but could not be parsed (corrupted or empty):
+            // fall back to defaults so the user is never stuck with zero stations.
+            return createUserStationsFromDefaults()
         }
 
         return createUserStationsFromDefaults()
@@ -73,11 +82,6 @@ final class StationLoader {
 
         } catch {
 
-            print(
-                "Unable to reset stations:",
-                error
-            )
-
             return defaultStations
         }
     }
@@ -101,11 +105,6 @@ final class StationLoader {
             )
 
         } catch {
-
-            print(
-                "User stations loading error:",
-                error
-            )
 
             return []
         }
@@ -221,11 +220,6 @@ final class StationLoader {
             )
 
         } catch {
-
-            print(
-                "Unable to create user stations file:",
-                error
-            )
         }
 
         return makeRadioStations(
@@ -243,10 +237,6 @@ final class StationLoader {
             withExtension: "json"
         ) else {
 
-            print(
-                "Bundled stations.json not found"
-            )
-
             return nil
         }
 
@@ -263,11 +253,6 @@ final class StationLoader {
             )
 
         } catch {
-
-            print(
-                "Bundled stations loading error:",
-                error
-            )
 
             return nil
         }

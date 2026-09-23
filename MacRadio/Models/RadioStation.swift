@@ -20,14 +20,9 @@ struct RadioStation: Identifiable, Codable, Equatable {
 
     let country: String?
 
-    let tags: [String]?
+    let tags: [String]
 
     var isFavorite: Bool
-
-
-    var displayName: String {
-        name
-    }
 
 
     init(
@@ -37,7 +32,7 @@ struct RadioStation: Identifiable, Codable, Equatable {
         streamURL: URL,
         artworkURL: URL? = nil,
         country: String? = nil,
-        tags: [String]? = [],
+        tags: [String] = [],
         isFavorite: Bool = false
     ) {
 
@@ -113,7 +108,7 @@ struct RadioStation: Identifiable, Codable, Equatable {
         tags = try container.decodeIfPresent(
             [String].self,
             forKey: .tags
-        )
+        ) ?? []
 
 
         isFavorite = try container.decodeIfPresent(

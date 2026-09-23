@@ -209,26 +209,20 @@ struct MenuBarView: View {
 
     private func nextStation() {
 
-        if let station =
-            appState.stationManager.nextStation()
-        {
-
-            appState.player.play(
-                station: station
-            )
-        }
+        AppState.changeStation(
+            offset: 1,
+            player: appState.player,
+            stationManager: appState.stationManager
+        )
     }
 
 
     private func previousStation() {
 
-        if let station =
-            appState.stationManager.previousStation()
-        {
-
-            appState.player.play(
-                station: station
-            )
-        }
+        AppState.changeStation(
+            offset: -1,
+            player: appState.player,
+            stationManager: appState.stationManager
+        )
     }
 }

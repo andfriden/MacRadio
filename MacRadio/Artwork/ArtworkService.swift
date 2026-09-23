@@ -207,13 +207,6 @@ final class ArtworkService: ObservableObject {
                 return nil
             }
 
-
-            print(
-                "ARTWORK SEARCH ERROR:",
-                error
-            )
-
-
             return nil
         }
     }

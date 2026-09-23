@@ -82,9 +82,7 @@ final class NotificationService {
 
             case .denied:
 
-                print(
-                    "NOTIFICATIONS: permission denied"
-                )
+                break
 
 
             @unknown default:
@@ -102,24 +100,7 @@ final class NotificationService {
                 .alert,
                 .sound
             ]
-        ) { granted, error in
-
-            if let error {
-
-                print(
-                    "NOTIFICATIONS AUTH ERROR:",
-                    error.localizedDescription
-                )
-
-                return
-            }
-
-
-            print(
-                "NOTIFICATIONS AUTHORIZED:",
-                granted
-            )
-        }
+        ) { _, _ in }
     }
 
 
@@ -283,16 +264,7 @@ final class NotificationService {
 
             self.center.add(
                 request
-            ) { error in
-
-                if let error {
-
-                    print(
-                        "NOTIFICATION ERROR:",
-                        error.localizedDescription
-                    )
-                }
-            }
+            )
         }
     }
 

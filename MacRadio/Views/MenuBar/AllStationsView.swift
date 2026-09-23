@@ -39,14 +39,13 @@ struct AllStationsView: View {
                 station.genre?.lowercased() ?? ""
 
             let tags =
-                station.tags?
+                station.tags
                     .map {
                         $0.lowercased()
                     }
                     .joined(
                         separator: " "
                     )
-                    ?? ""
 
             return name.contains(query)
                 || genre.contains(query)

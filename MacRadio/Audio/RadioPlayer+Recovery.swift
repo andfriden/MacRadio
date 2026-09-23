@@ -73,14 +73,6 @@ extension RadioPlayer {
 
         case .failed:
 
-            if let error = playerItem?.error {
-
-                print(
-                    "PLAYER ERROR:",
-                    error.localizedDescription
-                )
-            }
-
             handlePlaybackFailure()
 
         @unknown default:
@@ -196,10 +188,6 @@ extension RadioPlayer {
 
                 self.stallTask = nil
 
-                print(
-                    "PLAYER STALL:"
-                )
-
                 self.handlePlaybackFailure()
             }
         }
@@ -234,26 +222,16 @@ extension RadioPlayer {
 
             state = .failed
 
-            print(
-                "PLAYER RECONNECT FAILED:"
-            )
+            metadataService.stop()
+
+            currentTrack = nil
 
             return
         }
 
         reconnectAttempts += 1
 
-        let attempt =
-            reconnectAttempts
-
         state = .reconnecting
-
-        print(
-            "PLAYER RECONNECT:",
-            attempt,
-            "/",
-            maxReconnectAttempts
-        )
 
         reconnectTask?.cancel()
 
@@ -313,24 +291,11 @@ extension RadioPlayer {
             return
         }
 
-        cancelStallDetection()
+        teardownCurrentStream()
 
-        resetPlayerObservers()
-
-        player?.pause()
-        player = nil
-        playerItem = nil
-
-        metadataService.stop()
-
-        currentTrack = nil
-
-        let newPlayer =
-            preparePlayer(
-                for: station
-            )
-
-        newPlayer.play()
+        startStream(
+            for: station
+        )
     }
 
 
