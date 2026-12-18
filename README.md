@@ -153,6 +153,14 @@ Planned improvements include:
 * Keyboard shortcuts and accessibility refinements
 * Additional player and playback improvements
 
+### Support the Project
+
+If you would like to support MacRadio development, you can use the QR code below.
+
+<p align="center">
+  <img src="screenshots/macradio-support-qr.png" width="180" alt="Support MacRadio QR code">
+</p>
+
 ### License
 
 MacRadio is open-source software released under the [MIT License](LICENSE).
@@ -297,6 +305,14 @@ MacRadio активно развивается.
 * улучшение сопоставления metadata и artwork;
 * горячие клавиши и улучшения доступности;
 * дальнейшие улучшения плеера и восстановления воспроизведения.
+
+### Поддержка проекта
+
+Если вы хотите поддержать развитие MacRadio, можете воспользоваться QR-кодом ниже.
+
+<p align="center">
+  <img src="screenshots/macradio-support-qr.png" width="180" alt="QR-код для поддержки MacRadio">
+</p>
 
 ### Лицензия
 
