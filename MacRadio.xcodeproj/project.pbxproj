@@ -40,7 +40,24 @@
 		BAEE4D123031DFB60003242E /* MenuBarStationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAEE4D113031DFB60003242E /* MenuBarStationListView.swift */; };
 		BAEE4D143031E8660003242E /* MenuBarFavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAEE4D133031E8660003242E /* MenuBarFavoritesView.swift */; };
 		BAEE4D163031EA660003242E /* ArtworkService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAEE4D153031EA660003242E /* ArtworkService.swift */; };
+		BA9C00030000000000000001 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9C00020000000000000001 /* TestSupport.swift */; };
+		BA9C00030000000000000002 /* RadioPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9C00020000000000000002 /* RadioPlayerTests.swift */; };
+		BA9C00030000000000000003 /* MetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9C00020000000000000003 /* MetadataTests.swift */; };
+		BA9C00030000000000000004 /* ArtworkServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9C00020000000000000004 /* ArtworkServiceTests.swift */; };
+		BA9C00030000000000000005 /* StationStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9C00020000000000000005 /* StationStoreTests.swift */; };
+		BA9C00030000000000000006 /* stations.json in Resources */ = {isa = PBXBuildFile; fileRef = BA9C00020000000000000006 /* stations.json */; };
+		BA9C00030000000000000007 /* mixed-stations.json in Resources */ = {isa = PBXBuildFile; fileRef = BA9C00020000000000000007 /* mixed-stations.json */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BA9C000A0000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BA8A19CE302F55A300DF0174 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BA8A19D5302F55A300DF0174;
+			remoteInfo = MacRadio;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		BA548E6F30374BF70090A233 /* PlayerControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerControlsView.swift; sourceTree = "<group>"; };
@@ -78,10 +95,25 @@
 		BAEE4D113031DFB60003242E /* MenuBarStationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarStationListView.swift; sourceTree = "<group>"; };
 		BAEE4D133031E8660003242E /* MenuBarFavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarFavoritesView.swift; sourceTree = "<group>"; };
 		BAEE4D153031EA660003242E /* ArtworkService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkService.swift; sourceTree = "<group>"; };
+		BA9C00010000000000000001 /* MacRadioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacRadioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA9C00020000000000000001 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		BA9C00020000000000000002 /* RadioPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioPlayerTests.swift; sourceTree = "<group>"; };
+		BA9C00020000000000000003 /* MetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetadataTests.swift; sourceTree = "<group>"; };
+		BA9C00020000000000000004 /* ArtworkServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkServiceTests.swift; sourceTree = "<group>"; };
+		BA9C00020000000000000005 /* StationStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationStoreTests.swift; sourceTree = "<group>"; };
+		BA9C00020000000000000006 /* stations.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = stations.json; sourceTree = "<group>"; };
+		BA9C00020000000000000007 /* mixed-stations.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "mixed-stations.json"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		BA8A19D3302F55A300DF0174 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA9C00050000000000000002 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -232,6 +264,7 @@
 			isa = PBXGroup;
 			children = (
 				BA84C13430311C2A00F76186 /* MacRadio */,
+				BA9C00040000000000000001 /* MacRadioTests */,
 				BA8A19D7302F55A300DF0174 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -240,8 +273,31 @@
 			isa = PBXGroup;
 			children = (
 				BA8A19D6302F55A300DF0174 /* MacRadio.app */,
+				BA9C00010000000000000001 /* MacRadioTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		BA9C00040000000000000001 /* MacRadioTests */ = {
+			isa = PBXGroup;
+			children = (
+				BA9C00020000000000000001 /* TestSupport.swift */,
+				BA9C00020000000000000002 /* RadioPlayerTests.swift */,
+				BA9C00020000000000000003 /* MetadataTests.swift */,
+				BA9C00020000000000000004 /* ArtworkServiceTests.swift */,
+				BA9C00020000000000000005 /* StationStoreTests.swift */,
+				BA9C00040000000000000002 /* Fixtures */,
+			);
+			path = MacRadioTests;
+			sourceTree = "<group>";
+		};
+		BA9C00040000000000000002 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				BA9C00020000000000000006 /* stations.json */,
+				BA9C00020000000000000007 /* mixed-stations.json */,
+			);
+			path = Fixtures;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -266,6 +322,26 @@
 			productReference = BA8A19D6302F55A300DF0174 /* MacRadio.app */;
 			productType = "com.apple.product-type.application";
 		};
+		BA9C00060000000000000001 /* MacRadioTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BA9C00080000000000000001 /* Build configuration list for PBXNativeTarget "MacRadioTests" */;
+			buildPhases = (
+				BA9C00050000000000000001 /* Sources */,
+				BA9C00050000000000000002 /* Frameworks */,
+				BA9C00050000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BA9C00090000000000000001 /* PBXTargetDependency */,
+			);
+			name = MacRadioTests;
+			packageProductDependencies = (
+			);
+			productName = MacRadioTests;
+			productReference = BA9C00010000000000000001 /* MacRadioTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -278,6 +354,10 @@
 				TargetAttributes = {
 					BA8A19D5302F55A300DF0174 = {
 						CreatedOnToolsVersion = 26.5;
+					};
+					BA9C00060000000000000001 = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = BA8A19D5302F55A300DF0174;
 					};
 				};
 			};
@@ -296,6 +376,7 @@
 			projectRoot = "";
 			targets = (
 				BA8A19D5302F55A300DF0174 /* MacRadio */,
+				BA9C00060000000000000001 /* MacRadioTests */,
 			);
 		};
 /* End PBXProject section */
@@ -307,6 +388,15 @@
 			files = (
 				BA84C14630311C2A00F76186 /* stations.json in Resources */,
 				BA84C14730311C2A00F76186 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA9C00050000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA9C00030000000000000006 /* stations.json in Resources */,
+				BA9C00030000000000000007 /* mixed-stations.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -351,7 +441,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BA9C00050000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA9C00030000000000000001 /* TestSupport.swift in Sources */,
+				BA9C00030000000000000002 /* RadioPlayerTests.swift in Sources */,
+				BA9C00030000000000000003 /* MetadataTests.swift in Sources */,
+				BA9C00030000000000000004 /* ArtworkServiceTests.swift in Sources */,
+				BA9C00030000000000000005 /* StationStoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BA9C00090000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BA8A19D5302F55A300DF0174 /* MacRadio */;
+			targetProxy = BA9C000A0000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		BA8A19DF302F55A500DF0174 /* Debug */ = {
@@ -517,6 +627,54 @@
 			};
 			name = Debug;
 		};
+		BA9C00070000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = A67GUBGYBR;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = My.MacRadioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MacRadio.app/Contents/MacOS/MacRadio";
+			};
+			name = Debug;
+		};
+		BA9C00070000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = A67GUBGYBR;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = My.MacRadioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MacRadio.app/Contents/MacOS/MacRadio";
+			};
+			name = Release;
+		};
 		BA8A19E3302F55A500DF0174 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -577,6 +735,15 @@
 			buildConfigurations = (
 				BA8A19E2302F55A500DF0174 /* Debug */,
 				BA8A19E3302F55A500DF0174 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BA9C00080000000000000001 /* Build configuration list for PBXNativeTarget "MacRadioTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA9C00070000000000000001 /* Debug */,
+				BA9C00070000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

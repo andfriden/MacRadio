@@ -1,0 +1,9 @@
+[
+    {
+        "id": "11111111-1111-1111-1111-111111111111",
+        "name": "Valid One",
+        "genre": "Test",
+        "streamURL": "https://example.com/stream1",
+        "artworkURL": "https://example.com/art.png"
+    }
+]
