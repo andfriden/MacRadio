@@ -7,25 +7,11 @@ import SwiftUI
 
 struct StationManagementView: View {
 
-    private enum EditorMode: Identifiable {
-        case add
-        case edit(RadioStation)
-
-        var id: String {
-            switch self {
-            case .add:
-                return "add"
-            case .edit(let station):
-                return station.id.uuidString
-            }
-        }
-    }
-
     @EnvironmentObject private var appState: AppState
 
     @Binding var isEditing: Bool
 
-    @State private var editorMode: EditorMode?
+    @State private var editorMode: StationEditorView.Mode?
     @State private var stationToDelete: RadioStation?
 
     private var userStations: [RadioStation] {
@@ -201,7 +187,7 @@ struct StationManagementView: View {
 
     @ViewBuilder
     private func editorView(
-        for mode: EditorMode
+        for mode: StationEditorView.Mode
     ) -> some View {
         switch mode {
         case .add:
@@ -350,17 +336,7 @@ struct StationManagementView: View {
             return
         }
 
-        let wasCurrentStation =
-            appState.player.currentStation?.id
-                == station.id
-
-        if appState.stationManager.deleteStation(
-            station
-        ) == nil,
-        wasCurrentStation {
-            appState.player.stop()
-        }
-
+        appState.deleteStation(station)
         stationToDelete = nil
     }
 }

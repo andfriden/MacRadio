@@ -297,18 +297,7 @@ struct PlayerControlsView: View {
     }
 
     private var isPlayerBusy: Bool {
-        switch player.state {
-        case .connecting,
-             .buffering,
-             .reconnecting:
-            return true
-
-        case .stopped,
-             .playing,
-             .paused,
-             .failed:
-            return false
-        }
+        player.state.isConnecting
     }
 
     private var playPauseIcon: String {

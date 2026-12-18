@@ -68,10 +68,7 @@ extension RadioPlayer {
             return
         }
 
-        let wasConnecting =
-            state == .connecting
-                || state == .buffering
-                || state == .reconnecting
+        let wasConnecting = state.isConnecting
 
         let hasUsablePlayer =
             player != nil
@@ -122,26 +119,13 @@ extension RadioPlayer {
 
     func pauseForSystem() {
         guard !shouldResumeAfterSystemPause,
-              currentStation != nil else {
+              currentStation != nil,
+              state.isActive else {
             return
         }
 
-        switch state {
-        case .playing,
-             .connecting,
-             .buffering,
-             .reconnecting:
-            pause()
-
-            if state == .paused {
-                shouldResumeAfterSystemPause = true
-            }
-
-        case .paused,
-             .stopped,
-             .failed:
-            break
-        }
+        pause()
+        shouldResumeAfterSystemPause = true
     }
 
     func resumeAfterSystemPauseIfNeeded() {

@@ -139,23 +139,25 @@ final class ArtworkService: ObservableObject {
                     return nil
                 }
 
-                if let artworkURL = bestMatch(
+                guard let artworkURL = bestMatch(
                     results: results,
                     artist: artist,
                     title: title
-                ) {
-                    let highResolutionURL =
-                        makeHighResolutionURL(
-                            artworkURL
-                        )
+                ) else {
+                    continue
+                }
 
-                    storeArtworkCache(
-                        .found(highResolutionURL),
-                        forKey: key
+                let highResolutionURL =
+                    makeHighResolutionURL(
+                        artworkURL
                     )
 
-                    return highResolutionURL
-                }
+                storeArtworkCache(
+                    .found(highResolutionURL),
+                    forKey: key
+                )
+
+                return highResolutionURL
             }
         } catch {
             return nil

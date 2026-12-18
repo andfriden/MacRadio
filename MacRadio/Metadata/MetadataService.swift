@@ -94,7 +94,7 @@ final class MetadataService: ObservableObject {
             return
         }
 
-        guard let track = parseTrack(
+        guard let track = parseNormalizedTrack(
             from: normalized
         ) else {
             return
@@ -163,6 +163,14 @@ final class MetadataService: ObservableObject {
             return nil
         }
 
+        return parseNormalizedTrack(
+            from: normalized
+        )
+    }
+
+    private func parseNormalizedTrack(
+        from normalized: String
+    ) -> Track? {
         if let split = StreamTitleParser.splitArtistTitle(
             from: normalized
         ) {

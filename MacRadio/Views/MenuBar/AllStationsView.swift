@@ -7,16 +7,30 @@ import SwiftUI
 
 enum StationSearchFilter {
 
-    static func matches(
-        _ station: RadioStation,
-        query: String
-    ) -> Bool {
-        let normalizedQuery = query
+    static func normalizedQuery(
+        _ query: String
+    ) -> String {
+        query
             .trimmingCharacters(
                 in: .whitespacesAndNewlines
             )
             .lowercased()
+    }
 
+    static func matches(
+        _ station: RadioStation,
+        query: String
+    ) -> Bool {
+        matches(
+            station,
+            normalizedQuery: normalizedQuery(query)
+        )
+    }
+
+    static func matches(
+        _ station: RadioStation,
+        normalizedQuery: String
+    ) -> Bool {
         guard !normalizedQuery.isEmpty else {
             return true
         }
@@ -56,17 +70,13 @@ struct AllStationsView: View {
         return appState.stationManager.stations.filter { station in
             StationSearchFilter.matches(
                 station,
-                query: query
+                normalizedQuery: query
             )
         }
     }
 
     private var normalizedSearchText: String {
-        searchText
-            .trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-            .lowercased()
+        StationSearchFilter.normalizedQuery(searchText)
     }
 
     var body: some View {

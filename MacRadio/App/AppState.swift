@@ -109,6 +109,23 @@ final class AppState: ObservableObject {
         player.play(station: station)
     }
 
+    func deleteStation(
+        _ station: RadioStation
+    ) {
+        let wasCurrentStation =
+            player.currentStation?.id == station.id
+
+        guard stationManager.deleteStation(
+            station
+        ) == nil else {
+            return
+        }
+
+        if wasCurrentStation {
+            player.stop()
+        }
+    }
+
     func playNextStation() {
         guard let station = stationManager.nextStation() else {
             return

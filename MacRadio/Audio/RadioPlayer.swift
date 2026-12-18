@@ -72,7 +72,6 @@ final class RadioPlayer: ObservableObject {
         )
 
         metadataService.$currentTrack
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] track in
                 self?.currentTrack = track
             }

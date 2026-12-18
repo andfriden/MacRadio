@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import Combine
 
 struct ICYStreamInfo {
     let name: String?
@@ -68,7 +67,7 @@ private final class ICYSessionDelegate: NSObject, URLSessionDataDelegate {
     }
 }
 
-final class ICYMetadataReader: NSObject, ObservableObject {
+final class ICYMetadataReader: NSObject {
 
     private var session: URLSession?
     private var sessionDelegate: ICYSessionDelegate?

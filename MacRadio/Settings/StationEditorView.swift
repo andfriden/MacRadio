@@ -78,9 +78,19 @@ enum StationInputValidator {
 
 struct StationEditorView: View {
 
-    enum Mode {
+    enum Mode: Identifiable {
         case add
         case edit(RadioStation)
+
+        var id: String {
+            switch self {
+            case .add:
+                return "add"
+
+            case .edit(let station):
+                return station.id.uuidString
+            }
+        }
 
         var title: String {
             switch self {
@@ -129,7 +139,7 @@ struct StationEditorView: View {
     @State private var detectionMessage: String?
     @State private var validationMessage: String?
 
-    @StateObject private var metadataReader =
+    @State private var metadataReader =
         ICYMetadataReader()
 
     var body: some View {
