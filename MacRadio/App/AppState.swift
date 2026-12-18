@@ -6,6 +6,7 @@
 import Foundation
 import Combine
 
+@MainActor
 final class AppState: ObservableObject {
 
     static let shared = AppState()
@@ -45,6 +46,10 @@ final class AppState: ObservableObject {
 
         bindObjectChanges(
             from: settings
+        )
+
+        bindObjectChanges(
+            from: notificationService
         )
 
         restoreCurrentStation()

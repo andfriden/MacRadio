@@ -5,6 +5,86 @@
 
 import SwiftUI
 
+enum StationInputValidationError: LocalizedError, Equatable {
+    case invalidWebsiteURL
+    case invalidLogoURL
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidWebsiteURL:
+            return "Enter a valid HTTP or HTTPS Website URL."
+
+        case .invalidLogoURL:
+            return "Enter a valid HTTP or HTTPS Logo URL."
+        }
+    }
+}
+
+enum StationInputValidator {
+
+    static func validURL(
+        from string: String
+    ) -> URL? {
+        let value = string.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        guard let url = URL(
+            string: value
+        ) else {
+            return nil
+        }
+
+        guard let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return nil
+        }
+
+        guard let host = url.host,
+              !host.isEmpty else {
+            return nil
+        }
+
+        return url
+    }
+
+    static func optionalURL(
+        from string: String,
+        invalidError: StationInputValidationError
+    ) -> Result<
+        URL?,
+        StationInputValidationError
+    > {
+        let trimmed = string.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        guard !trimmed.isEmpty else {
+            return .success(nil)
+        }
+
+        guard let url = validURL(
+            from: trimmed
+        ) else {
+            return .failure(invalidError)
+        }
+
+        return .success(url)
+    }
+
+    static func canSave(
+        name: String,
+        streamURL: String
+    ) -> Bool {
+        let trimmedName = name.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        return !trimmedName.isEmpty
+            && validURL(from: streamURL) != nil
+    }
+}
+
 struct StationEditorView: View {
 
     enum Mode {
@@ -43,9 +123,9 @@ struct StationEditorView: View {
     }
 
     @EnvironmentObject private var appState: AppState
-    @Environment(\.dismiss) private var dismiss
 
     let mode: Mode
+    let onClose: () -> Void
 
     @State private var name = ""
     @State private var genre = ""
@@ -58,102 +138,38 @@ struct StationEditorView: View {
     @State private var detectionMessage: String?
     @State private var validationMessage: String?
 
-    private let metadataReader = ICYMetadataReader()
+    @StateObject private var metadataReader =
+        ICYMetadataReader()
 
     var body: some View {
-        Form {
-            Section {
-                TextField(
-                    "Name",
-                    text: $name
-                )
+        VStack(spacing: 0) {
+            header
 
-                TextField(
-                    "Genre",
-                    text: $genre
-                )
+            Divider()
+                .opacity(0.3)
 
-                TextField(
-                    "Description",
-                    text: $description
-                )
+            ScrollView {
+                VStack(
+                    alignment: .leading,
+                    spacing: 12
+                ) {
+                    requiredFieldsSection
+                    optionalFieldsSection
 
-                TextField(
-                    "Website URL",
-                    text: $websiteURL
-                )
-
-                TextField(
-                    "Logo URL",
-                    text: $artworkURL
-                )
-            } header: {
-                Text(mode.title)
-            } footer: {
-                Text(
-                    "Name and Stream URL are required."
-                )
-            }
-
-            Section("Stream") {
-                HStack(spacing: 8) {
-                    TextField(
-                        "Stream URL",
-                        text: $streamURL
-                    )
-
-                    Button {
-                        detectStation()
-                    } label: {
-                        if isDetecting {
-                            ProgressView()
-                                .controlSize(.small)
-
-                            Text("Detecting…")
-                        } else {
-                            Label(
-                                "Detect",
-                                systemImage: "wand.and.stars"
+                    if let validationMessage {
+                        Text(validationMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .accessibilityLabel(
+                                "Error: \(validationMessage)"
                             )
-                        }
                     }
-                    .disabled(
-                        isDetecting
-                        || validURL(from: streamURL) == nil
-                    )
                 }
-
-                if let detectionMessage {
-                    Text(detectionMessage)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let validationMessage {
-                Section {
-                    Text(validationMessage)
-                        .foregroundStyle(.red)
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .frame(
-            width: 520,
-            height: 410
-        )
-        .toolbar {
-            ToolbarItemGroup {
-                Button("Cancel") {
-                    metadataReader.stop()
-                    dismiss()
-                }
-
-                Button(mode.actionTitle) {
-                    save()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
+                .padding(12)
+                .frame(
+                    maxWidth: .infinity,
+                    alignment: .leading
+                )
             }
         }
         .onAppear {
@@ -164,40 +180,204 @@ struct StationEditorView: View {
         }
     }
 
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Button("Cancel") {
+                metadataReader.stop()
+                onClose()
+            }
+            .buttonStyle(.plain)
+            .font(
+                .system(
+                    .caption,
+                    design: .rounded
+                )
+            )
+            .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Text(mode.title)
+                .font(
+                    .system(
+                        .subheadline,
+                        design: .rounded
+                    )
+                    .weight(.semibold)
+                )
+
+            Spacer()
+
+            Button(mode.actionTitle) {
+                save()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .disabled(!canSave)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+
+    // MARK: - Fields
+
+    private var requiredFieldsSection: some View {
+        VStack(
+            alignment: .leading,
+            spacing: 10
+        ) {
+            field(
+                "Name",
+                text: $name
+            )
+
+            streamSection
+
+            Text("Name and Stream URL are required.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var optionalFieldsSection: some View {
+        VStack(
+            alignment: .leading,
+            spacing: 10
+        ) {
+            field(
+                "Genre",
+                text: $genre
+            )
+
+            field(
+                "Description",
+                text: $description
+            )
+
+            field(
+                "Website URL",
+                text: $websiteURL
+            )
+
+            field(
+                "Logo URL",
+                text: $artworkURL
+            )
+        }
+    }
+
+    private var streamSection: some View {
+        VStack(
+            alignment: .leading,
+            spacing: 8
+        ) {
+            field(
+                "Stream URL",
+                text: $streamURL
+            )
+
+            Button {
+                detectStation()
+            } label: {
+                if isDetecting {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+
+                        Text("Detecting…")
+                    }
+                } else {
+                    Label(
+                        "Detect",
+                        systemImage: "wand.and.stars"
+                    )
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(
+                isDetecting
+                || StationInputValidator
+                    .validURL(
+                        from: streamURL
+                    ) == nil
+            )
+            .accessibilityLabel(
+                isDetecting
+                    ? "Detecting station information"
+                    : "Detect station information"
+            )
+            .help("Detect station information")
+
+            if let detectionMessage {
+                Text(detectionMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(
+                        "Detection result: \(detectionMessage)"
+                    )
+            }
+        }
+    }
+
+    private func field(
+        _ title: String,
+        text: Binding<String>
+    ) -> some View {
+        VStack(
+            alignment: .leading,
+            spacing: 4
+        ) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            TextField(
+                title,
+                text: text
+            )
+            .textFieldStyle(.plain)
+            .accessibilityLabel(title)
+            .font(
+                .system(
+                    .subheadline,
+                    design: .rounded
+                )
+            )
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(
+                    cornerRadius: 8,
+                    style: .continuous
+                )
+                .fill(
+                    Color.white.opacity(0.055)
+                )
+            )
+            .overlay {
+                RoundedRectangle(
+                    cornerRadius: 8,
+                    style: .continuous
+                )
+                .stroke(
+                    Color.white.opacity(0.05),
+                    lineWidth: 1
+                )
+            }
+        }
+    }
+
     // MARK: - Validation
 
     private var canSave: Bool {
-        let trimmedName = name.trimmingCharacters(
-            in: .whitespacesAndNewlines
+        StationInputValidator.canSave(
+            name: name,
+            streamURL: streamURL
         )
-
-        return !trimmedName.isEmpty
-            && validURL(from: streamURL) != nil
-    }
-
-    private func validURL(
-        from string: String
-    ) -> URL? {
-        let value = string.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-
-        guard let url = URL(
-            string: value
-        ) else {
-            return nil
-        }
-
-        guard let scheme = url.scheme?.lowercased(),
-              scheme == "http" || scheme == "https" else {
-            return nil
-        }
-
-        guard url.host != nil else {
-            return nil
-        }
-
-        return url
     }
 
     // MARK: - Editing
@@ -218,7 +398,7 @@ struct StationEditorView: View {
     // MARK: - Detection
 
     private func detectStation() {
-        guard let url = validURL(
+        guard let url = StationInputValidator.validURL(
             from: streamURL
         ) else {
             detectionMessage =
@@ -234,21 +414,22 @@ struct StationEditorView: View {
         metadataReader.probe(
             url: url
         ) { streamInfo in
-            isDetecting = false
+            DispatchQueue.main.async {
+                isDetecting = false
 
-            guard let streamInfo else {
-                detectionMessage =
-                    "No ICY station information was found."
-                return
+                guard let streamInfo else {
+                    detectionMessage =
+                        "No ICY station information was found."
+                    return
+                }
+
+                apply(
+                    streamInfo
+                )
             }
-
-            apply(
-                streamInfo
-            )
         }
     }
 
-    @MainActor
     private func apply(
         _ streamInfo: ICYStreamInfo
     ) {
@@ -323,7 +504,7 @@ struct StationEditorView: View {
             return
         }
 
-        guard let streamURL = validURL(
+        guard let streamURL = StationInputValidator.validURL(
             from: streamURL
         ) else {
             validationMessage =
@@ -359,15 +540,35 @@ struct StationEditorView: View {
             ? nil
             : trimmedDescription
 
-        let artworkURLValue =
-            trimmedArtworkURL.isEmpty
-            ? nil
-            : validURL(from: trimmedArtworkURL)
+        let artworkURLValue: URL?
 
-        let websiteURLValue =
-            trimmedWebsiteURL.isEmpty
-            ? nil
-            : validURL(from: trimmedWebsiteURL)
+        switch StationInputValidator.optionalURL(
+            from: trimmedArtworkURL,
+            invalidError: .invalidLogoURL
+        ) {
+        case .success(let url):
+            artworkURLValue = url
+
+        case .failure(let error):
+            validationMessage =
+                error.errorDescription
+            return
+        }
+
+        let websiteURLValue: URL?
+
+        switch StationInputValidator.optionalURL(
+            from: trimmedWebsiteURL,
+            invalidError: .invalidWebsiteURL
+        ) {
+        case .success(let url):
+            websiteURLValue = url
+
+        case .failure(let error):
+            validationMessage =
+                error.errorDescription
+            return
+        }
 
         switch mode {
         case .add:
@@ -380,11 +581,12 @@ struct StationEditorView: View {
                 websiteURL: websiteURLValue
             )
 
-            guard appState.stationManager.addStation(
+            if let error = appState.stationManager.addStation(
                 station
-            ) else {
+            ) {
                 validationMessage =
-                    "This station already exists."
+                    error.errorDescription
+                    ?? "Could not add station."
                 return
             }
 
@@ -402,16 +604,38 @@ struct StationEditorView: View {
                 isFavorite: existingStation.isFavorite
             )
 
-            guard appState.stationManager.updateStation(
+            if let error = appState.stationManager.updateStation(
                 station
-            ) else {
+            ) {
                 validationMessage =
-                    "This station cannot be edited."
+                    error.errorDescription
+                    ?? "This station cannot be edited."
                 return
+            }
+
+            if appState.player.currentStation?.id == station.id {
+                appState.player.currentStation = station
+
+                if existingStation.streamURL != station.streamURL {
+                    switch appState.player.state {
+                    case .playing,
+                         .buffering,
+                         .reconnecting,
+                         .connecting:
+                        appState.player.play(
+                            station: station
+                        )
+
+                    case .paused,
+                         .failed,
+                         .stopped:
+                        break
+                    }
+                }
             }
         }
 
         metadataReader.stop()
-        dismiss()
+        onClose()
     }
 }

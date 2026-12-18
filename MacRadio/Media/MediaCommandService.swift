@@ -25,6 +25,9 @@ final class MediaCommandService {
     private var cancellables =
         Set<AnyCancellable>()
 
+    private var commandTargets:
+        [(command: MPRemoteCommand, token: Any)] = []
+
     init(
         player: RadioPlayer,
         artworkService: ArtworkService,
@@ -37,11 +40,16 @@ final class MediaCommandService {
         self.previousStation = previousStation
     }
 
+    deinit {
+        removeCommandTargets()
+    }
+
     // MARK: - Start
 
     func start() {
         cancellables.removeAll()
 
+        removeCommandTargets()
         configureCommands()
         observePlayer()
         observeArtwork()
@@ -58,10 +66,39 @@ final class MediaCommandService {
         configureNextCommand()
     }
 
-    private func configurePlayCommand() {
-        commandCenter.playCommand.isEnabled = true
+    private func register(
+        _ command: MPRemoteCommand,
+        handler: @escaping (
+            MPRemoteCommandEvent
+        ) -> MPRemoteCommandHandlerStatus
+    ) {
+        let token = command.addTarget(
+            handler: handler
+        )
 
-        commandCenter.playCommand.addTarget {
+        commandTargets.append(
+            (
+                command: command,
+                token: token
+            )
+        )
+    }
+
+    private func removeCommandTargets() {
+        for target in commandTargets {
+            target.command.removeTarget(
+                target.token
+            )
+        }
+
+        commandTargets.removeAll()
+    }
+
+    private func configurePlayCommand() {
+        let command = commandCenter.playCommand
+        command.isEnabled = true
+
+        register(command) {
             [weak self] _ in
             guard let self else {
                 return .commandFailed
@@ -81,9 +118,10 @@ final class MediaCommandService {
     }
 
     private func configurePauseCommand() {
-        commandCenter.pauseCommand.isEnabled = true
+        let command = commandCenter.pauseCommand
+        command.isEnabled = true
 
-        commandCenter.pauseCommand.addTarget {
+        register(command) {
             [weak self] _ in
             guard let self else {
                 return .commandFailed
@@ -100,60 +138,54 @@ final class MediaCommandService {
     }
 
     private func configureToggleCommand() {
-        commandCenter
-            .togglePlayPauseCommand
-            .isEnabled = true
+        let command =
+            commandCenter.togglePlayPauseCommand
+        command.isEnabled = true
 
-        commandCenter
-            .togglePlayPauseCommand
-            .addTarget {
-                [weak self] _ in
-                guard let self else {
-                    return .commandFailed
-                }
-
-                self.player.toggle()
-
-                return .success
+        register(command) {
+            [weak self] _ in
+            guard let self else {
+                return .commandFailed
             }
+
+            self.player.toggle()
+
+            return .success
+        }
     }
 
     private func configurePreviousCommand() {
-        commandCenter
-            .previousTrackCommand
-            .isEnabled = true
+        let command =
+            commandCenter.previousTrackCommand
+        command.isEnabled = true
 
-        commandCenter
-            .previousTrackCommand
-            .addTarget {
-                [weak self] _ in
-                guard let self else {
-                    return .commandFailed
-                }
-
-                self.previousStation()
-
-                return .success
+        register(command) {
+            [weak self] _ in
+            guard let self else {
+                return .commandFailed
             }
+
+            self.previousStation()
+
+            return .success
+        }
     }
 
     private func configureNextCommand() {
-        commandCenter
-            .nextTrackCommand
-            .isEnabled = true
+        let command =
+            commandCenter.nextTrackCommand
+        command.isEnabled = true
 
-        commandCenter
-            .nextTrackCommand
-            .addTarget {
-                [weak self] _ in
-                guard let self else {
-                    return .commandFailed
-                }
-
-                self.nextStation()
-
-                return .success
+        register(command) {
+            [weak self] _ in
+            guard let self else {
+                return .commandFailed
             }
+
+            self.nextStation()
+
+            return .success
+        }
     }
 
     // MARK: - Player Observation

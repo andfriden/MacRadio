@@ -23,6 +23,8 @@ struct StationManagementView: View {
 
     @EnvironmentObject private var appState: AppState
 
+    @Binding var isEditing: Bool
+
     @State private var editorMode: EditorMode?
     @State private var stationToDelete: RadioStation?
 
@@ -31,37 +33,20 @@ struct StationManagementView: View {
     }
 
     var body: some View {
-        VStack(
-            alignment: .leading,
-            spacing: 16
-        ) {
-            header
-
-            if userStations.isEmpty {
-                emptyState
+        Group {
+            if let editorMode {
+                editorView(
+                    for: editorMode
+                )
             } else {
-                stationList
+                managementContent
             }
-
-            Spacer()
         }
-        .padding()
-        .sheet(
-            item: $editorMode
-        ) { mode in
-            switch mode {
-            case .add:
-                StationEditorView(
-                    mode: .add
-                )
-                .environmentObject(appState)
-
-            case .edit(let station):
-                StationEditorView(
-                    mode: .edit(station)
-                )
-                .environmentObject(appState)
-            }
+        .onAppear {
+            isEditing = editorMode != nil
+        }
+        .onChange(of: editorMode?.id) { _, _ in
+            isEditing = editorMode != nil
         }
         .confirmationDialog(
             "Delete Station?",
@@ -90,18 +75,106 @@ struct StationManagementView: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Management
+
+    private var managementContent: some View {
+        VStack(
+            alignment: .leading,
+            spacing: 10
+        ) {
+            if let errorMessage =
+                appState.stationManager.errorMessage {
+                errorBanner(
+                    errorMessage
+                )
+            }
+
+            header
+
+            if userStations.isEmpty {
+                emptyState
+            } else {
+                stationList
+            }
+        }
+    }
+
+    private func errorBanner(
+        _ message: String
+    ) -> some View {
+        HStack(
+            alignment: .top,
+            spacing: 8
+        ) {
+            Image(
+                systemName:
+                    "exclamationmark.triangle.fill"
+            )
+            .font(.caption)
+            .foregroundStyle(.yellow)
+            .accessibilityHidden(true)
+
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(
+                    horizontal: false,
+                    vertical: true
+                )
+
+            Spacer(minLength: 0)
+
+            Button {
+                appState.stationManager.clearError()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(
+                        .system(
+                            size: 9,
+                            weight: .bold
+                        )
+                    )
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss error")
+            .help("Dismiss")
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(
+                cornerRadius: 11,
+                style: .continuous
+            )
+            .fill(
+                Color.yellow.opacity(0.08)
+            )
+        )
+        .overlay {
+            RoundedRectangle(
+                cornerRadius: 11,
+                style: .continuous
+            )
+            .stroke(
+                Color.yellow.opacity(0.12),
+                lineWidth: 1
+            )
+        }
+    }
 
     private var header: some View {
         HStack {
-            Text("Stations")
+            Text("Your Stations")
                 .font(
                     .system(
-                        .title2,
+                        size: 11,
+                        weight: .bold,
                         design: .rounded
                     )
-                    .weight(.semibold)
                 )
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
 
             Spacer()
 
@@ -109,39 +182,78 @@ struct StationManagementView: View {
                 editorMode = .add
             } label: {
                 Label(
-                    "Add Station",
+                    "Add",
                     systemImage: "plus"
                 )
+                .font(
+                    .system(
+                        .caption,
+                        design: .rounded
+                    )
+                )
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+    }
+
+    // MARK: - Editor
+
+    @ViewBuilder
+    private func editorView(
+        for mode: EditorMode
+    ) -> some View {
+        switch mode {
+        case .add:
+            StationEditorView(
+                mode: .add
+            ) {
+                editorMode = nil
+            }
+            .environmentObject(appState)
+
+        case .edit(let station):
+            StationEditorView(
+                mode: .edit(station)
+            ) {
+                editorMode = nil
+            }
+            .environmentObject(appState)
         }
     }
 
     // MARK: - Station List
 
     private var stationList: some View {
-        List {
+        VStack(spacing: 6) {
             ForEach(userStations) { station in
                 stationRow(station)
             }
         }
-        .listStyle(.inset)
     }
 
     private func stationRow(
         _ station: RadioStation
     ) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             stationArtwork(station)
 
             VStack(
                 alignment: .leading,
-                spacing: 3
+                spacing: 2
             ) {
                 Text(station.name)
-                    .font(.headline)
+                    .font(
+                        .system(
+                            .subheadline,
+                            design: .rounded
+                        )
+                        .weight(.semibold)
+                    )
+                    .lineLimit(1)
 
                 Text(station.streamURL.absoluteString)
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -165,29 +277,82 @@ struct StationManagementView: View {
                     systemName: "ellipsis.circle"
                 )
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             }
             .menuStyle(.borderlessButton)
+            .fixedSize()
+            .accessibilityLabel(
+                "Actions for \(station.name)"
+            )
+            .help("Station actions")
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(
+                cornerRadius: 11,
+                style: .continuous
+            )
+            .fill(
+                Color.white.opacity(0.055)
+            )
+        )
+        .overlay {
+            RoundedRectangle(
+                cornerRadius: 11,
+                style: .continuous
+            )
+            .stroke(
+                Color.white.opacity(0.045),
+                lineWidth: 1
+            )
+        }
     }
 
     // MARK: - Empty State
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label(
-                "No User Stations",
-                systemImage: "radio"
-            )
-        } description: {
+        VStack(spacing: 8) {
+            Image(systemName: "radio")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+
+            Text("No User Stations")
+                .font(
+                    .system(
+                        .subheadline,
+                        design: .rounded
+                    )
+                    .weight(.semibold)
+                )
+
             Text(
                 "Add your own radio stations to use them in MacRadio."
             )
-        } actions: {
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+
             Button("Add Station") {
                 editorMode = .add
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
+        .frame(
+            maxWidth: .infinity
+        )
+        .padding(.vertical, 18)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(
+                cornerRadius: 11,
+                style: .continuous
+            )
+            .fill(
+                Color.white.opacity(0.035)
+            )
+        )
     }
 
     // MARK: - Artwork
@@ -209,15 +374,16 @@ struct StationManagementView: View {
             }
         }
         .frame(
-            width: 40,
-            height: 40
+            width: 34,
+            height: 34
         )
         .clipShape(
             RoundedRectangle(
-                cornerRadius: 8,
+                cornerRadius: 7,
                 style: .continuous
             )
         )
+        .accessibilityHidden(true)
     }
 
     private var stationPlaceholder: some View {
@@ -227,14 +393,14 @@ struct StationManagementView: View {
         )
         .font(
             .system(
-                size: 15,
+                size: 13,
                 weight: .semibold
             )
         )
         .foregroundStyle(.secondary)
         .frame(
-            width: 40,
-            height: 40
+            width: 34,
+            height: 34
         )
         .background(
             Color.secondary.opacity(0.12)
@@ -261,9 +427,16 @@ struct StationManagementView: View {
             return
         }
 
-        _ = appState.stationManager.deleteStation(
+        let wasCurrentStation =
+            appState.player.currentStation?.id
+                == station.id
+
+        if appState.stationManager.deleteStation(
             station
-        )
+        ) == nil,
+        wasCurrentStation {
+            appState.player.stop()
+        }
 
         stationToDelete = nil
     }

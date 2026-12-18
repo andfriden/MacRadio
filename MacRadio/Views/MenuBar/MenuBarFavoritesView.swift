@@ -69,6 +69,7 @@ struct MenuBarFavoritesView: View {
                         )
                     )
                     .foregroundStyle(.green)
+                    .accessibilityHidden(true)
 
                 Text(station.name)
                     .font(
@@ -90,12 +91,21 @@ struct MenuBarFavoritesView: View {
                             )
                         )
                         .foregroundStyle(.green)
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 9)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(station.name)
+        .accessibilityValue(
+            isCurrent
+                ? "Current station"
+                : ""
+        )
+        .accessibilityHint("Play station")
+        .help("Play \(station.name)")
     }
 
     // MARK: - Empty State
@@ -132,5 +142,6 @@ struct MenuBarFavoritesView: View {
             .tracking(0.8)
             .foregroundStyle(.secondary)
             .padding(.horizontal, 3)
+            .accessibilityAddTraits(.isHeader)
     }
 }

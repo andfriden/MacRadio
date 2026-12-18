@@ -11,16 +11,20 @@ final class MetadataService: ObservableObject {
 
     @Published var currentTrack: Track?
 
-    private let metadataReader = ICYMetadataReader()
+    private let metadataReader: ICYMetadataReader
     private let artworkService: ArtworkService
 
     private var artworkTask: Task<Void, Never>?
     private var artworkRequestID = UUID()
+    private var metadataGeneration = 0
 
     init(
-        artworkService: ArtworkService
+        artworkService: ArtworkService,
+        metadataReader: ICYMetadataReader? = nil
     ) {
         self.artworkService = artworkService
+        self.metadataReader =
+            metadataReader ?? ICYMetadataReader()
     }
 
     // MARK: - Start
@@ -31,11 +35,21 @@ final class MetadataService: ObservableObject {
         cancelArtworkTask()
         invalidateArtworkRequest()
 
+        metadataGeneration += 1
+        let generation = metadataGeneration
+
         currentTrack = nil
         artworkService.load(from: nil)
 
         metadataReader.onMetadataUpdate = { [weak self] streamTitle in
-            self?.handleMetadata(streamTitle)
+            Task { @MainActor [weak self] in
+                guard let self,
+                      self.metadataGeneration == generation else {
+                    return
+                }
+
+                self.handleMetadata(streamTitle)
+            }
         }
 
         metadataReader.start(
@@ -43,9 +57,22 @@ final class MetadataService: ObservableObject {
         )
     }
 
+    deinit {
+        artworkTask?.cancel()
+
+        let reader = metadataReader
+
+        Task { @MainActor in
+            reader.onMetadataUpdate = nil
+            reader.stop()
+        }
+    }
+
     // MARK: - Stop
 
     func stop() {
+        metadataGeneration += 1
+        metadataReader.onMetadataUpdate = nil
         metadataReader.stop()
 
         cancelArtworkTask()
@@ -57,11 +84,21 @@ final class MetadataService: ObservableObject {
 
     // MARK: - Metadata
 
-    private func handleMetadata(
+    func handleMetadata(
         _ streamTitle: String
     ) {
+        let normalized = streamTitle
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+
+        guard !normalized.isEmpty else {
+            clearTrack()
+            return
+        }
+
         guard let track = parseTrack(
-            from: streamTitle
+            from: normalized
         ) else {
             return
         }
@@ -79,40 +116,50 @@ final class MetadataService: ObservableObject {
 
         currentTrack = track
 
-        artworkTask = Task { [weak self] in
-            guard let self else {
-                return
-            }
+        let service = artworkService
 
-            let artworkURL = await artworkService.artwork(
+        artworkTask = Task { [weak self] in
+            let artworkURL = await service.artwork(
                 for: track
             )
 
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled,
+                  let self,
+                  self.artworkRequestID == requestID else {
                 return
             }
 
-            guard artworkRequestID == requestID else {
-                return
-            }
-
-            artworkService.load(
+            self.artworkService.load(
                 from: artworkURL
             )
 
-            currentTrack = Track(
+            self.currentTrack = Track(
                 artist: track.artist,
                 title: track.title,
                 artworkURL: artworkURL
             )
 
-            artworkTask = nil
+            self.artworkTask = nil
         }
+    }
+
+    private func clearTrack() {
+        guard currentTrack != nil else {
+            return
+        }
+
+        cancelArtworkTask()
+        invalidateArtworkRequest()
+
+        currentTrack = nil
+        artworkService.load(
+            from: nil
+        )
     }
 
     // MARK: - Track Parsing
 
-    private func parseTrack(
+    func parseTrack(
         from streamTitle: String
     ) -> Track? {
         let normalized = streamTitle
@@ -124,23 +171,33 @@ final class MetadataService: ObservableObject {
             return nil
         }
 
-        guard let split = splitArtistTitle(
+        if let split = splitArtistTitle(
             from: normalized
+        ) {
+            let artist = split.artist
+            let title = split.title
+
+            guard isValidMetadataValue(artist),
+                  isValidMetadataValue(title) else {
+                return nil
+            }
+
+            return Track(
+                artist: artist,
+                title: title,
+                artworkURL: nil
+            )
+        }
+
+        guard isValidMetadataValue(
+            normalized
         ) else {
             return nil
         }
 
-        let artist = split.artist
-        let title = split.title
-
-        guard isValidMetadataValue(artist),
-              isValidMetadataValue(title) else {
-            return nil
-        }
-
         return Track(
-            artist: artist,
-            title: title,
+            artist: "",
+            title: normalized,
             artworkURL: nil
         )
     }

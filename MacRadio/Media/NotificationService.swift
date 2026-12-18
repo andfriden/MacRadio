@@ -4,10 +4,15 @@
 //
 
 import Foundation
+import AppKit
 import Combine
 import UserNotifications
 
-final class NotificationService {
+@MainActor
+final class NotificationService: NSObject, ObservableObject {
+
+    @Published private(set) var authorizationStatus:
+        UNAuthorizationStatus = .notDetermined
 
     private let player: RadioPlayer
     private let settings: AppSettings
@@ -19,6 +24,7 @@ final class NotificationService {
         Set<AnyCancellable>()
 
     private var lastTrackID: String?
+    private var isRequestingAuthorization = false
 
     init(
         player: RadioPlayer,
@@ -26,6 +32,8 @@ final class NotificationService {
     ) {
         self.player = player
         self.settings = settings
+
+        super.init()
     }
 
     // MARK: - Start
@@ -33,9 +41,13 @@ final class NotificationService {
     func start() {
         cancellables.removeAll()
         lastTrackID = nil
+        center.delegate = self
 
         observeTrack()
+        observePlayerState()
+        observeStation()
         observeSettings()
+        observeApplicationActivation()
         updateAuthorization()
     }
 
@@ -43,42 +55,63 @@ final class NotificationService {
 
     private func updateAuthorization() {
         guard settings.notificationsEnabled else {
+            refreshAuthorizationStatus()
             return
         }
 
         center.getNotificationSettings {
             [weak self] notificationSettings in
-            guard let self else {
-                return
+            Task { @MainActor [weak self] in
+                guard let self else {
+                    return
+                }
+
+                self.authorizationStatus =
+                    notificationSettings.authorizationStatus
+
+                if notificationSettings.authorizationStatus
+                    == .notDetermined {
+                    self.requestAuthorization()
+                }
             }
+        }
+    }
 
-            switch notificationSettings.authorizationStatus {
-            case .notDetermined:
-                self.requestAuthorization()
-
-            case .authorized,
-                 .provisional:
-                break
-
-            case .denied:
-                break
-
-            @unknown default:
-                break
+    private func refreshAuthorizationStatus() {
+        center.getNotificationSettings {
+            [weak self] notificationSettings in
+            Task { @MainActor [weak self] in
+                self?.authorizationStatus =
+                    notificationSettings.authorizationStatus
             }
         }
     }
 
     private func requestAuthorization() {
+        guard !isRequestingAuthorization else {
+            return
+        }
+
+        isRequestingAuthorization = true
+
         center.requestAuthorization(
             options: [
                 .alert,
                 .sound
             ]
-        ) { _, _ in }
+        ) { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                guard let self else {
+                    return
+                }
+
+                self.isRequestingAuthorization = false
+                self.refreshAuthorizationStatus()
+            }
+        }
     }
 
-    // MARK: - Track Observation
+    // MARK: - Observation
 
     private func observeTrack() {
         player.$currentTrack
@@ -89,6 +122,39 @@ final class NotificationService {
                 self?.handleTrackChange(
                     track
                 )
+            }
+            .store(
+                in: &cancellables
+            )
+    }
+
+    private func observePlayerState() {
+        player.$state
+            .receive(
+                on: DispatchQueue.main
+            )
+            .sink { [weak self] state in
+                guard let self,
+                      state == .playing else {
+                    return
+                }
+
+                self.handleTrackChange(
+                    self.player.currentTrack
+                )
+            }
+            .store(
+                in: &cancellables
+            )
+    }
+
+    private func observeStation() {
+        player.$currentStation
+            .receive(
+                on: DispatchQueue.main
+            )
+            .sink { [weak self] _ in
+                self?.lastTrackID = nil
             }
             .store(
                 in: &cancellables
@@ -109,7 +175,24 @@ final class NotificationService {
                     self.updateAuthorization()
                 } else {
                     self.lastTrackID = nil
+                    self.refreshAuthorizationStatus()
                 }
+            }
+            .store(
+                in: &cancellables
+            )
+    }
+
+    private func observeApplicationActivation() {
+        NotificationCenter.default
+            .publisher(
+                for: NSApplication.didBecomeActiveNotification
+            )
+            .receive(
+                on: DispatchQueue.main
+            )
+            .sink { [weak self] _ in
+                self?.refreshAuthorizationStatus()
             }
             .store(
                 in: &cancellables
@@ -130,13 +213,15 @@ final class NotificationService {
             return
         }
 
-        guard player.state == .playing ||
-              player.state == .paused else {
+        guard player.state == .playing else {
             return
         }
 
+        let stationID =
+            player.currentStation?.id.uuidString ?? ""
+
         let trackID =
-            "\(track.artist)|\(track.title)"
+            "\(stationID)|\(track.artist)|\(track.title)"
 
         guard trackID != lastTrackID else {
             return
@@ -160,41 +245,56 @@ final class NotificationService {
 
         center.getNotificationSettings {
             [weak self] notificationSettings in
-            guard let self else {
-                return
-            }
+            Task { @MainActor [weak self] in
+                guard let self else {
+                    return
+                }
 
-            guard notificationSettings.authorizationStatus == .authorized
-                    || notificationSettings.authorizationStatus == .provisional
-            else {
-                return
-            }
+                let status =
+                    notificationSettings.authorizationStatus
 
-            let content =
-                UNMutableNotificationContent()
+                self.authorizationStatus = status
 
-            content.title =
-                track.artist
+                guard self.settings.notificationsEnabled,
+                      status == .authorized
+                        || status == .provisional else {
+                    return
+                }
 
-            content.body =
-                "\(track.title) • \(self.stationName)"
+                let content =
+                    UNMutableNotificationContent()
 
-            content.sound =
-                .default
+                if track.artist.isEmpty {
+                    content.title =
+                        self.stationName
 
-            let request =
-                UNNotificationRequest(
-                    identifier:
-                        UUID().uuidString,
-                    content:
-                        content,
-                    trigger:
-                        nil
+                    content.body =
+                        track.title
+                } else {
+                    content.title =
+                        track.artist
+
+                    content.body =
+                        "\(track.title) • \(self.stationName)"
+                }
+
+                content.sound =
+                    .default
+
+                let request =
+                    UNNotificationRequest(
+                        identifier:
+                            UUID().uuidString,
+                        content:
+                            content,
+                        trigger:
+                            nil
+                    )
+
+                try? await self.center.add(
+                    request
                 )
-
-            self.center.add(
-                request
-            )
+            }
         }
     }
 
@@ -203,5 +303,23 @@ final class NotificationService {
     private var stationName: String {
         player.currentStation?.name
             ?? "MacRadio"
+    }
+}
+
+// MARK: - UNUserNotificationCenterDelegate
+
+extension NotificationService: UNUserNotificationCenterDelegate {
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (
+            UNNotificationPresentationOptions
+        ) -> Void
+    ) {
+        completionHandler([
+            .banner,
+            .sound
+        ])
     }
 }

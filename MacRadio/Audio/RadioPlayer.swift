@@ -35,10 +35,32 @@ final class RadioPlayer: ObservableObject {
     var stallTask: Task<Void, Never>?
 
     var reconnectAttempts = 0
+    var shouldResumeAfterSystemPause = false
+    var shouldRestartOnResume = false
 
     let maxReconnectAttempts = 3
-    let reconnectDelayNanoseconds: UInt64 = 2_000_000_000
+    let baseReconnectDelayNanoseconds: UInt64 = 2_000_000_000
+    let maxReconnectDelayNanoseconds: UInt64 = 16_000_000_000
     let stallTimeoutNanoseconds: UInt64 = 3_000_000_000
+
+    func reconnectDelayNanoseconds(
+        forAttempt attempt: Int
+    ) -> UInt64 {
+        let exponent = UInt64(
+            min(
+                max(attempt - 1, 0),
+                3
+            )
+        )
+
+        let delay =
+            baseReconnectDelayNanoseconds << exponent
+
+        return min(
+            delay,
+            maxReconnectDelayNanoseconds
+        )
+    }
 
     init(
         settings: AppSettings,
@@ -51,8 +73,11 @@ final class RadioPlayer: ObservableObject {
 
         metadataService.$currentTrack
             .receive(on: DispatchQueue.main)
-            .assign(
-                to: &$currentTrack
+            .sink { [weak self] track in
+                self?.currentTrack = track
+            }
+            .store(
+                in: &cancellables
             )
 
         settings.$volume
@@ -77,6 +102,14 @@ final class RadioPlayer: ObservableObject {
     deinit {
         reconnectTask?.cancel()
         stallTask?.cancel()
+        player?.pause()
+
+        let metadataService = metadataService
+
+        Task { @MainActor in
+            metadataService.stop()
+        }
+
         playerCancellables.removeAll()
     }
 }

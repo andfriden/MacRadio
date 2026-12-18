@@ -5,6 +5,41 @@
 
 import SwiftUI
 
+enum StationSearchFilter {
+
+    static func matches(
+        _ station: RadioStation,
+        query: String
+    ) -> Bool {
+        let normalizedQuery = query
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+            .lowercased()
+
+        guard !normalizedQuery.isEmpty else {
+            return true
+        }
+
+        if station.name
+            .lowercased()
+            .contains(normalizedQuery) {
+            return true
+        }
+
+        if station.genre?
+            .lowercased()
+            .contains(normalizedQuery) == true {
+            return true
+        }
+
+        return station.tags.contains {
+            $0.lowercased()
+                .contains(normalizedQuery)
+        }
+    }
+}
+
 struct AllStationsView: View {
     @EnvironmentObject private var appState: AppState
     @Binding var isPresented: Bool
@@ -19,7 +54,10 @@ struct AllStationsView: View {
         }
 
         return appState.stationManager.stations.filter { station in
-            matches(station, query: query)
+            StationSearchFilter.matches(
+                station,
+                query: query
+            )
         }
     }
 
@@ -45,8 +83,9 @@ struct AllStationsView: View {
         }
         .padding(14)
         .frame(
-            width: 320,
-            height: 420
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: .topLeading
         )
         .background(.ultraThinMaterial)
     }
@@ -76,6 +115,9 @@ struct AllStationsView: View {
                 .caption.monospacedDigit()
             )
             .foregroundStyle(.secondary)
+            .accessibilityLabel(
+                "\(filteredStations.count) stations"
+            )
         }
     }
 
@@ -100,8 +142,10 @@ struct AllStationsView: View {
                             Color.white.opacity(0.07)
                         )
                 )
+                .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Back")
         .help("Back")
     }
 
@@ -117,12 +161,14 @@ struct AllStationsView: View {
                     )
                 )
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
 
             TextField(
                 "Search stations",
                 text: $searchText
             )
             .textFieldStyle(.plain)
+            .accessibilityLabel("Search stations")
 
             clearSearchButton
         }
@@ -142,8 +188,11 @@ struct AllStationsView: View {
                         "xmark.circle.fill"
                 )
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Clear search")
+            .help("Clear search")
         }
     }
 
@@ -185,11 +234,28 @@ struct AllStationsView: View {
     @ViewBuilder
     private var emptySearchState: some View {
         if filteredStations.isEmpty {
-            Text("No stations found")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 24)
+            VStack(spacing: 6) {
+                Text("No stations found")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if normalizedSearchText.isEmpty,
+                   appState.stationManager.stations.isEmpty,
+                   let errorMessage =
+                    appState.stationManager.errorMessage {
+                    Text(errorMessage)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(
+                            horizontal: false,
+                            vertical: true
+                        )
+                        .padding(.horizontal, 8)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 24)
         }
     }
 
@@ -231,6 +297,14 @@ struct AllStationsView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(station.name)
+        .accessibilityValue(
+            current
+                ? "Current station"
+                : ""
+        )
+        .accessibilityHint("Play station")
+        .help("Play \(station.name)")
     }
 
     private func stationInfo(
@@ -254,6 +328,7 @@ struct AllStationsView: View {
                         )
                     )
                     .foregroundStyle(.green)
+                    .accessibilityHidden(true)
                 }
 
                 Text(station.name)
@@ -301,8 +376,14 @@ struct AllStationsView: View {
                     ? .yellow
                     : .secondary
             )
+            .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(
+            isFavorite
+                ? "Remove \(station.name) from favorites"
+                : "Add \(station.name) to favorites"
+        )
         .help(
             isFavorite
                 ? "Remove from favorites"
@@ -350,6 +431,7 @@ struct AllStationsView: View {
                 style: .continuous
             )
         )
+        .accessibilityHidden(true)
     }
 
     private var stationPlaceholder: some View {
@@ -371,33 +453,6 @@ struct AllStationsView: View {
         .background(
             Color.white.opacity(0.06)
         )
-    }
-
-    // MARK: - Search
-
-    private func matches(
-        _ station: RadioStation,
-        query: String
-    ) -> Bool {
-        if station.name
-            .lowercased()
-            .contains(query)
-        {
-            return true
-        }
-
-        if station.genre?
-            .lowercased()
-            .contains(query) == true
-        {
-            return true
-        }
-
-        return station.tags
-            .contains {
-                $0.lowercased()
-                    .contains(query)
-            }
     }
 
     // MARK: - Actions

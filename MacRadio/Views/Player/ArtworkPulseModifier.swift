@@ -10,6 +10,8 @@ struct ArtworkPulseModifier: ViewModifier {
 
     let isActive: Bool
 
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
 
     @State private var scale: CGFloat = 1.0
 
@@ -36,12 +38,26 @@ struct ArtworkPulseModifier: ViewModifier {
                     newValue
                 )
             }
+            .onChange(
+                of: reduceMotion
+            ) { _, _ in
+
+                updateAnimation(
+                    isActive
+                )
+            }
     }
 
 
     private func updateAnimation(
         _ active: Bool
     ) {
+
+        if reduceMotion {
+            isAnimating = false
+            scale = 1.0
+            return
+        }
 
         if active {
 

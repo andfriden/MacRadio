@@ -14,6 +14,8 @@ extension RadioPlayer {
         station: RadioStation
     ) {
         reconnectAttempts = 0
+        shouldResumeAfterSystemPause = false
+        shouldRestartOnResume = false
 
         teardownCurrentStream()
 
@@ -27,6 +29,9 @@ extension RadioPlayer {
 
     func retry() {
         guard let station = currentStation else {
+            cancelReconnect()
+            cancelStallDetection()
+            reconnectAttempts = 0
             state = .stopped
             return
         }
@@ -59,9 +64,21 @@ extension RadioPlayer {
     }
 
     func pause() {
-        guard player != nil else {
+        guard currentStation != nil else {
             return
         }
+
+        let wasConnecting =
+            state == .connecting
+                || state == .buffering
+                || state == .reconnecting
+
+        let hasUsablePlayer =
+            player != nil
+                && player?.currentItem?.status != .failed
+
+        shouldRestartOnResume =
+            wasConnecting || !hasUsablePlayer
 
         cancelReconnect()
         cancelStallDetection()
@@ -71,18 +88,83 @@ extension RadioPlayer {
     }
 
     func resume() {
-        guard let player else {
+        guard let station = currentStation else {
+            state = .stopped
             return
         }
 
         reconnectAttempts = 0
+        shouldResumeAfterSystemPause = false
+        cancelReconnect()
         cancelStallDetection()
+
+        let needsRestart =
+            shouldRestartOnResume
+                || player == nil
+                || player?.currentItem?.status == .failed
+
+        shouldRestartOnResume = false
+
+        guard !needsRestart,
+              let player else {
+            teardownCurrentStream()
+            state = .connecting
+
+            startStream(
+                for: station
+            )
+
+            return
+        }
+
         applyVolume()
+        state = .playing
 
         player.play()
     }
 
+    func pauseForSystem() {
+        guard !shouldResumeAfterSystemPause,
+              currentStation != nil else {
+            return
+        }
+
+        switch state {
+        case .playing,
+             .connecting,
+             .buffering,
+             .reconnecting:
+            pause()
+
+            if state == .paused {
+                shouldResumeAfterSystemPause = true
+            }
+
+        case .paused,
+             .stopped,
+             .failed:
+            break
+        }
+    }
+
+    func resumeAfterSystemPauseIfNeeded() {
+        guard shouldResumeAfterSystemPause else {
+            return
+        }
+
+        shouldResumeAfterSystemPause = false
+
+        guard state == .paused else {
+            return
+        }
+
+        resumeAfterSystemPause()
+    }
+
     func resumeAfterSystemPause() {
+        shouldResumeAfterSystemPause = false
+        shouldRestartOnResume = false
+
         guard let station = currentStation else {
             state = .stopped
             return
@@ -101,6 +183,8 @@ extension RadioPlayer {
 
     func stop() {
         reconnectAttempts = 0
+        shouldResumeAfterSystemPause = false
+        shouldRestartOnResume = false
 
         teardownCurrentStream()
 
@@ -109,13 +193,7 @@ extension RadioPlayer {
     }
 
     func clearError() {
-        cancelReconnect()
-        cancelStallDetection()
-        reconnectAttempts = 0
-
-        state = currentStation == nil
-            ? .stopped
-            : .connecting
+        retry()
     }
 
     // MARK: - Player Setup

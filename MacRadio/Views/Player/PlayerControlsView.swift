@@ -52,19 +52,18 @@ struct PlayerControlsView: View {
     private var classicControls: some View {
         VStack(spacing: 14) {
             playbackControls(
-                buttonSize: 52,
-                buttonHeight: 38,
+                buttonHeight: 40,
                 iconSize: 13,
                 playIconSize: 15,
-                spacing: 14
+                spacing: 10
             )
 
             volumeControls(
-                sliderWidth: 154,
                 iconSize: 12,
-                percentageWidth: 34
+                percentageWidth: 38
             )
         }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Compact
@@ -72,7 +71,6 @@ struct PlayerControlsView: View {
     private var compactControls: some View {
         VStack(spacing: 7) {
             playbackControls(
-                buttonSize: 30,
                 buttonHeight: 30,
                 iconSize: 10,
                 playIconSize: 11,
@@ -80,17 +78,16 @@ struct PlayerControlsView: View {
             )
 
             volumeControls(
-                sliderWidth: nil,
                 iconSize: 10,
-                percentageWidth: 29
+                percentageWidth: 30
             )
         }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Playback
 
     private func playbackControls(
-        buttonSize: CGFloat,
         buttonHeight: CGFloat,
         iconSize: CGFloat,
         playIconSize: CGFloat,
@@ -99,7 +96,7 @@ struct PlayerControlsView: View {
         HStack(spacing: spacing) {
             navigationButton(
                 systemName: "backward.fill",
-                size: buttonSize,
+                accessibilityLabel: "Previous station",
                 height: buttonHeight,
                 iconSize: iconSize,
                 action: previousStation
@@ -118,7 +115,9 @@ struct PlayerControlsView: View {
                     )
                 )
                 .frame(
-                    width: buttonSize,
+                    maxWidth: .infinity
+                )
+                .frame(
                     height: buttonHeight
                 )
                 .background {
@@ -128,19 +127,29 @@ struct PlayerControlsView: View {
                         style: .continuous
                     )
                     .fill(
-                        Color.white.opacity(0.11)
+                        playButtonBackground
                     )
                 }
+                .contentShape(
+                    RoundedRectangle(
+                        cornerRadius:
+                            layout == .classic ? 10 : 8,
+                        style: .continuous
+                    )
+                )
+                .accessibilityHidden(true)
             }
             .buttonStyle(.plain)
             .disabled(isPlayerBusy)
             .opacity(
                 isPlayerBusy ? 0.55 : 1
             )
+            .accessibilityLabel(playPauseAccessibilityLabel)
+            .help(playPauseAccessibilityLabel)
 
             navigationButton(
                 systemName: "forward.fill",
-                size: buttonSize,
+                accessibilityLabel: "Next station",
                 height: buttonHeight,
                 iconSize: iconSize,
                 action: nextStation
@@ -150,7 +159,7 @@ struct PlayerControlsView: View {
 
     private func navigationButton(
         systemName: String,
-        size: CGFloat,
+        accessibilityLabel: String,
         height: CGFloat,
         iconSize: CGFloat,
         action: @escaping () -> Void
@@ -168,7 +177,9 @@ struct PlayerControlsView: View {
                 )
             )
             .frame(
-                width: size,
+                maxWidth: .infinity
+            )
+            .frame(
                 height: height
             )
             .background {
@@ -181,18 +192,44 @@ struct PlayerControlsView: View {
                     Color.white.opacity(0.08)
                 )
             }
+            .contentShape(
+                RoundedRectangle(
+                    cornerRadius:
+                        layout == .classic ? 10 : 8,
+                    style: .continuous
+                )
+            )
+            .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+        .help(accessibilityLabel)
+    }
+
+    private var playButtonBackground: Color {
+        switch player.state {
+        case .playing:
+            return statusColor.opacity(0.28)
+
+        case .connecting,
+             .buffering,
+             .reconnecting,
+             .failed:
+            return statusColor.opacity(0.20)
+
+        case .paused,
+             .stopped:
+            return Color.white.opacity(0.11)
+        }
     }
 
     // MARK: - Volume
 
     private func volumeControls(
-        sliderWidth: CGFloat?,
         iconSize: CGFloat,
         percentageWidth: CGFloat
     ) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Button {
                 player.toggleMute()
             } label: {
@@ -209,8 +246,24 @@ struct PlayerControlsView: View {
                     )
                 )
                 .foregroundStyle(.secondary)
+                .frame(
+                    width: 22,
+                    height: 22
+                )
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(
+                settings.isMuted
+                    ? "Unmute"
+                    : "Mute"
+            )
+            .help(
+                settings.isMuted
+                    ? "Unmute"
+                    : "Mute"
+            )
 
             Slider(
                 value: $settings.volume,
@@ -222,7 +275,11 @@ struct PlayerControlsView: View {
                     : .secondary
             )
             .frame(
-                width: sliderWidth
+                maxWidth: .infinity
+            )
+            .accessibilityLabel("Volume")
+            .accessibilityValue(
+                "\(Int(settings.volume * 100))%"
             )
 
             Text(
@@ -238,6 +295,7 @@ struct PlayerControlsView: View {
                 width: percentageWidth,
                 alignment: .trailing
             )
+            .accessibilityHidden(true)
         }
     }
 
@@ -276,6 +334,27 @@ struct PlayerControlsView: View {
         case .paused,
              .stopped:
             return "play.fill"
+        }
+    }
+
+    private var playPauseAccessibilityLabel: String {
+        switch player.state {
+        case .playing:
+            return "Pause"
+
+        case .connecting,
+             .buffering:
+            return "Connecting"
+
+        case .reconnecting:
+            return "Reconnecting"
+
+        case .failed:
+            return "Retry"
+
+        case .paused,
+             .stopped:
+            return "Play"
         }
     }
 }

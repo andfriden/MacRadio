@@ -7,31 +7,38 @@ import Cocoa
 import SwiftUI
 import Combine
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
 
-    let appState = AppState.shared
+    private lazy var appState = AppState.shared
 
     private var cancellable: AnyCancellable?
+    private var popoverSizeObservation: NSKeyValueObservation?
 
     private var workspaceObservers: [NSObjectProtocol] = []
     private var distributedObservers: [NSObjectProtocol] = []
 
-    private var shouldResumeAfterSystemPause = false
-
-    private var lastPopoverFrame: NSRect?
-    private var settingsWindowObserver: NSObjectProtocol?
-
     func applicationDidFinishLaunching(
         _ notification: Notification
     ) {
+        guard !Self.isRunningTests else {
+            return
+        }
+
         setupMenuBar()
         setupPopover()
         observePlayerState()
         observeSystemEvents()
-        observeSettingsWindow()
+    }
+
+    private static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment[
+            "XCTestConfigurationFilePath"
+        ] != nil
+            || NSClassFromString("XCTestCase") != nil
     }
 
     func applicationWillTerminate(
@@ -39,10 +46,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) {
         removeSystemObservers()
 
-        if let settingsWindowObserver {
-            NotificationCenter.default.removeObserver(
-                settingsWindowObserver
+        cancellable?.cancel()
+        cancellable = nil
+
+        popoverSizeObservation?.invalidate()
+        popoverSizeObservation = nil
+
+        popover?.performClose(nil)
+
+        if statusItem != nil {
+            NSStatusBar.system.removeStatusItem(
+                statusItem
             )
+            statusItem = nil
         }
     }
 
@@ -65,17 +81,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover = NSPopover()
         popover.behavior = .semitransient
 
-        popover.contentSize = NSSize(
-            width: 320,
-            height: 420
+        let hostingController = NSHostingController(
+            rootView:
+                MenuBarView()
+                    .environmentObject(appState)
+        )
+        hostingController.sizingOptions = [
+            .preferredContentSize
+        ]
+
+        popover.contentViewController = hostingController
+
+        updatePopoverContentSize(
+            hostingController.preferredContentSize
         )
 
-        popover.contentViewController =
-            NSHostingController(
-                rootView:
-                    MenuBarView()
-                        .environmentObject(appState)
-            )
+        popoverSizeObservation =
+            hostingController.observe(
+                \.preferredContentSize,
+                options: [.new]
+            ) { [weak self] controller, _ in
+                let size = controller.preferredContentSize
+
+                Task { @MainActor [weak self] in
+                    self?.updatePopoverContentSize(size)
+                }
+            }
+    }
+
+    private func updatePopoverContentSize(
+        _ preferredSize: NSSize
+    ) {
+        guard let popover else {
+            return
+        }
+
+        let width: CGFloat = 320
+        let fallbackHeight: CGFloat = 420
+        let height = preferredSize.height > 0
+            ? preferredSize.height
+            : fallbackHeight
+
+        let screenHeight =
+            NSScreen.main?.visibleFrame.height
+            ?? 900
+
+        let newSize = NSSize(
+            width: width,
+            height: min(height, screenHeight - 48)
+        )
+
+        if popover.contentSize != newSize {
+            popover.contentSize = newSize
+        }
     }
 
     @objc
@@ -85,9 +143,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if popover.isShown {
-            lastPopoverFrame =
-                popover.contentViewController?.view.window?.frame
-
             popover.performClose(nil)
         } else {
             popover.show(
@@ -95,111 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 of: button,
                 preferredEdge: .minY
             )
-
-            lastPopoverFrame =
-                popover.contentViewController?.view.window?.frame
         }
-    }
-
-    // MARK: - Settings Window
-
-    private func observeSettingsWindow() {
-        settingsWindowObserver =
-            NotificationCenter.default.addObserver(
-                forName: NSWindow.didBecomeKeyNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] notification in
-                guard let self,
-                      let window = notification.object as? NSWindow else {
-                    return
-                }
-
-                self.positionSettingsWindow(
-                    window
-                )
-            }
-    }
-
-    private func positionSettingsWindow(
-        _ window: NSWindow
-    ) {
-        guard window !== popover.contentViewController?.view.window else {
-            return
-        }
-
-        guard isSettingsWindow(window) else {
-            return
-        }
-
-        guard let popoverFrame = lastPopoverFrame else {
-            return
-        }
-
-        let screenFrame =
-            window.screen?.visibleFrame
-            ?? NSScreen.main?.visibleFrame
-
-        guard let screenFrame else {
-            return
-        }
-
-        let spacing: CGFloat = 6
-
-        let rightOrigin = NSPoint(
-            x: popoverFrame.maxX + spacing,
-            y: popoverFrame.maxY - window.frame.height
-        )
-
-        let leftOrigin = NSPoint(
-            x: popoverFrame.minX
-                - spacing
-                - window.frame.width,
-            y: popoverFrame.maxY - window.frame.height
-        )
-
-        let fitsRight =
-            rightOrigin.x + window.frame.width
-                <= screenFrame.maxX
-
-        let origin = fitsRight
-            ? rightOrigin
-            : leftOrigin
-
-        let clampedX = min(
-            max(
-                origin.x,
-                screenFrame.minX
-            ),
-            screenFrame.maxX - window.frame.width
-        )
-
-        let clampedY = min(
-            max(
-                origin.y,
-                screenFrame.minY
-            ),
-            screenFrame.maxY - window.frame.height
-        )
-
-        window.setFrameOrigin(
-            NSPoint(
-                x: clampedX,
-                y: clampedY
-            )
-        )
-    }
-
-    private func isSettingsWindow(
-        _ window: NSWindow
-    ) -> Bool {
-        let title = window.title
-            .trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-            .lowercased()
-
-        return !title.isEmpty && title.contains("settings")
     }
 
     // MARK: - Player State
@@ -225,7 +176,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                self?.handleSystemPause()
+                Task { @MainActor [weak self] in
+                    self?.handleSystemPause()
+                }
             }
 
         let didWakeObserver =
@@ -234,7 +187,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                self?.handleSystemResume()
+                Task { @MainActor [weak self] in
+                    self?.handleSystemResume()
+                }
             }
 
         workspaceObservers = [
@@ -254,7 +209,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                self?.handleSystemPause()
+                Task { @MainActor [weak self] in
+                    self?.handleSystemPause()
+                }
             }
 
         let screenUnlockedObserver =
@@ -266,7 +223,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                self?.handleSystemResume()
+                Task { @MainActor [weak self] in
+                    self?.handleSystemResume()
+                }
             }
 
         distributedObservers = [
@@ -300,35 +259,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleSystemPause() {
-        guard !shouldResumeAfterSystemPause else {
-            return
-        }
-
-        guard appState.player.state == .playing else {
-            return
-        }
-
-        shouldResumeAfterSystemPause = true
-        appState.player.pause()
+        appState.player.pauseForSystem()
     }
 
     private func handleSystemResume() {
-        guard shouldResumeAfterSystemPause else {
-            return
-        }
-
-        shouldResumeAfterSystemPause = false
-
-        guard appState.player.state == .paused else {
-            return
-        }
-
-        appState.player.resumeAfterSystemPause()
+        appState.player
+            .resumeAfterSystemPauseIfNeeded()
     }
 
     // MARK: - Menu Bar Icon
 
-    private var iconColor: NSColor {
+    private var iconColor: NSColor? {
         switch appState.player.state {
         case .playing:
             return .systemGreen
@@ -343,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         case .paused,
              .stopped:
-            return .white
+            return nil
         }
     }
 
@@ -352,6 +293,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               let image = NSImage(
                   named: "MacRadioSignal"
               ) else {
+            return
+        }
+
+        button.contentTintColor = nil
+
+        guard let iconColor else {
+            let templateImage =
+                image.copy() as? NSImage ?? image
+
+            templateImage.isTemplate = true
+            button.image = templateImage
+            button.imagePosition = .imageOnly
+
             return
         }
 
@@ -382,6 +336,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         coloredImage.unlockFocus()
+
+        coloredImage.isTemplate = false
 
         button.image = coloredImage
         button.imagePosition = .imageOnly

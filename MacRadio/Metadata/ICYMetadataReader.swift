@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Combine
 
 struct ICYStreamInfo {
     let name: String?
@@ -17,9 +18,60 @@ struct ICYStreamInfo {
     let metadataInterval: Int
 }
 
-final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
+private final class ICYSessionDelegate: NSObject, URLSessionDataDelegate {
+
+    weak var owner: ICYMetadataReader?
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (
+            URLSession.ResponseDisposition
+        ) -> Void
+    ) {
+        guard let owner else {
+            completionHandler(.cancel)
+            return
+        }
+
+        owner.urlSession(
+            session,
+            dataTask: dataTask,
+            didReceive: response,
+            completionHandler: completionHandler
+        )
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive data: Data
+    ) {
+        owner?.urlSession(
+            session,
+            dataTask: dataTask,
+            didReceive: data
+        )
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didCompleteWithError error: Error?
+    ) {
+        owner?.urlSession(
+            session,
+            task: task,
+            didCompleteWithError: error
+        )
+    }
+}
+
+final class ICYMetadataReader: NSObject, ObservableObject {
 
     private var session: URLSession?
+    private var sessionDelegate: ICYSessionDelegate?
     private var task: URLSessionDataTask?
 
     private var metadataInterval = 0
@@ -30,14 +82,40 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
     private var currentSessionID = UUID()
 
     private var probeCompletion: ((ICYStreamInfo?) -> Void)?
+    private var probeTimeout: DispatchWorkItem?
 
-    var onMetadataUpdate: ((String) -> Void)?
+    private let lock = NSRecursiveLock()
+    private let probeTimeoutSeconds: TimeInterval = 10
+    private let maxMetadataInterval = 1_048_576
+
+    private var storedMetadataUpdateHandler:
+        ((String) -> Void)?
+
+    var onMetadataUpdate: ((String) -> Void)? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedMetadataUpdateHandler
+        }
+        set {
+            lock.lock()
+            storedMetadataUpdateHandler = newValue
+            lock.unlock()
+        }
+    }
+
+    deinit {
+        stop()
+    }
 
     // MARK: - Start
 
     func start(
         url: URL
     ) {
+        lock.lock()
+        defer { lock.unlock() }
+
         stop()
 
         currentSessionID = UUID()
@@ -58,9 +136,12 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         let delegateQueue = OperationQueue()
         delegateQueue.maxConcurrentOperationCount = 1
 
+        let delegate = ICYSessionDelegate()
+        delegate.owner = self
+
         let newSession = URLSession(
             configuration: configuration,
-            delegate: self,
+            delegate: delegate,
             delegateQueue: delegateQueue
         )
 
@@ -68,6 +149,7 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             with: request
         )
 
+        sessionDelegate = delegate
         session = newSession
         task = newTask
 
@@ -80,6 +162,9 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         url: URL,
         completion: @escaping (ICYStreamInfo?) -> Void
     ) {
+        lock.lock()
+        defer { lock.unlock() }
+
         stop()
 
         probeCompletion = completion
@@ -101,9 +186,12 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         let delegateQueue = OperationQueue()
         delegateQueue.maxConcurrentOperationCount = 1
 
+        let delegate = ICYSessionDelegate()
+        delegate.owner = self
+
         let newSession = URLSession(
             configuration: configuration,
-            delegate: self,
+            delegate: delegate,
             delegateQueue: delegateQueue
         )
 
@@ -111,8 +199,52 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             with: request
         )
 
+        sessionDelegate = delegate
         session = newSession
         task = newTask
+
+        let probeSessionID = currentSessionID
+
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self else {
+                return
+            }
+
+            self.lock.lock()
+
+            guard self.currentSessionID == probeSessionID,
+                  let completion = self.probeCompletion else {
+                self.lock.unlock()
+                return
+            }
+
+            self.probeCompletion = nil
+            self.probeTimeout = nil
+
+            self.task?.cancel()
+            self.session?.invalidateAndCancel()
+            self.sessionDelegate?.owner = nil
+
+            self.task = nil
+            self.session = nil
+            self.sessionDelegate = nil
+
+            self.metadataInterval = 0
+            self.buffer.removeAll()
+
+            self.lock.unlock()
+
+            DispatchQueue.main.async {
+                completion(nil)
+            }
+        }
+
+        probeTimeout = timeout
+
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + probeTimeoutSeconds,
+            execute: timeout
+        )
 
         newTask.resume()
     }
@@ -120,13 +252,21 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
     // MARK: - Stop
 
     func stop() {
+        lock.lock()
+        defer { lock.unlock() }
+
+        probeTimeout?.cancel()
+        probeTimeout = nil
+
         currentSessionID = UUID()
 
         task?.cancel()
         session?.invalidateAndCancel()
+        sessionDelegate?.owner = nil
 
         task = nil
         session = nil
+        sessionDelegate = nil
 
         probeCompletion = nil
 
@@ -144,15 +284,42 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             URLSession.ResponseDisposition
         ) -> Void
     ) {
+        lock.lock()
+
         guard ensureValid(
             session: session,
             dataTask: dataTask
         ) else {
+            lock.unlock()
             completionHandler(.cancel)
             return
         }
 
         guard let response = response as? HTTPURLResponse else {
+            if let completion = probeCompletion {
+                probeCompletion = nil
+                probeTimeout?.cancel()
+                probeTimeout = nil
+
+                task?.cancel()
+                self.session?.invalidateAndCancel()
+                sessionDelegate?.owner = nil
+
+                task = nil
+                self.session = nil
+                sessionDelegate = nil
+
+                lock.unlock()
+                completionHandler(.cancel)
+
+                DispatchQueue.main.async {
+                    completion(nil)
+                }
+
+                return
+            }
+
+            lock.unlock()
             completionHandler(.allow)
             return
         }
@@ -163,18 +330,27 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
 
         if let completion = probeCompletion {
             probeCompletion = nil
+            probeTimeout?.cancel()
+            probeTimeout = nil
 
             let streamInfo = makeStreamInfo(
                 from: response
             )
 
-            completionHandler(.cancel)
-
-            self.task?.cancel()
+            task?.cancel()
             self.session?.invalidateAndCancel()
+            sessionDelegate?.owner = nil
 
-            self.task = nil
+            task = nil
             self.session = nil
+            sessionDelegate = nil
+
+            metadataInterval = 0
+            buffer.removeAll()
+
+            lock.unlock()
+
+            completionHandler(.cancel)
 
             DispatchQueue.main.async {
                 completion(streamInfo)
@@ -183,6 +359,7 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             return
         }
 
+        lock.unlock()
         completionHandler(.allow)
     }
 
@@ -193,6 +370,9 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         dataTask: URLSessionDataTask,
         didReceive data: Data
     ) {
+        lock.lock()
+        defer { lock.unlock() }
+
         guard ensureValid(
             session: session,
             dataTask: dataTask
@@ -200,7 +380,8 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             return
         }
 
-        guard !data.isEmpty else {
+        guard !data.isEmpty,
+              metadataInterval > 0 else {
             return
         }
 
@@ -208,18 +389,68 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         processBuffer()
     }
 
-    // MARK: - Buffer Processing
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didCompleteWithError error: Error?
+    ) {
+        lock.lock()
 
-    private func processBuffer() {
-        guard metadataInterval > 0 else {
+        guard session === self.session,
+              task === self.task else {
+            lock.unlock()
             return
         }
 
-        while true {
-            guard buffer.count >= metadataInterval + 1 else {
-                return
-            }
+        let completion = probeCompletion
 
+        probeCompletion = nil
+        probeTimeout?.cancel()
+        probeTimeout = nil
+
+        session.invalidateAndCancel()
+        sessionDelegate?.owner = nil
+
+        self.task = nil
+        self.session = nil
+        self.sessionDelegate = nil
+
+        metadataInterval = 0
+        buffer.removeAll()
+
+        lock.unlock()
+
+        if let completion {
+            DispatchQueue.main.async {
+                completion(nil)
+            }
+        }
+    }
+
+    // MARK: - Buffer Processing
+
+    private func processBuffer() {
+        let packets = Self.drainMetadataPackets(
+            from: &buffer,
+            metadataInterval: metadataInterval
+        )
+
+        for metadataData in packets {
+            parse(metadataData)
+        }
+    }
+
+    static func drainMetadataPackets(
+        from buffer: inout Data,
+        metadataInterval: Int
+    ) -> [Data] {
+        guard metadataInterval > 0 else {
+            return []
+        }
+
+        var packets: [Data] = []
+
+        while buffer.count >= metadataInterval + 1 {
             let metadataLengthByte = buffer[
                 buffer.startIndex.advanced(
                     by: metadataInterval
@@ -235,7 +466,7 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
                 + metadataLength
 
             guard buffer.count >= totalLength else {
-                return
+                break
             }
 
             if metadataLength > 0 {
@@ -249,20 +480,22 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
                         by: metadataLength
                     )
 
-                let metadataData = Data(
-                    buffer[metadataStart..<metadataEnd]
+                packets.append(
+                    Data(
+                        buffer[metadataStart..<metadataEnd]
+                    )
                 )
-
-                parse(metadataData)
             }
 
             buffer.removeFirst(totalLength)
         }
+
+        return packets
     }
 
     // MARK: - Metadata Parsing
 
-    private func parse(
+    func parse(
         _ data: Data
     ) {
         let text = decodeMetadata(data)
@@ -276,44 +509,70 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             return
         }
 
-        guard let title = extractStreamTitle(
+        guard let rawStreamTitle = extractRawStreamTitle(
             from: text
         ) else {
             return
         }
 
-        let cleanedTitle = title
-            .replacingOccurrences(
-                of: "\0",
-                with: ""
-            )
-            .trimmingCharacters(
-                in:
-                    .whitespacesAndNewlines
-                    .union(.controlCharacters)
-            )
+        let cleanedRawTitle = cleanMetadataValue(
+            rawStreamTitle
+        )
+
+        if cleanedRawTitle.isEmpty {
+            deliverMetadataUpdate("")
+            return
+        }
+
+        guard let title = parseStreamTitle(
+            from: cleanedRawTitle
+        ) else {
+            return
+        }
+
+        let cleanedTitle = cleanMetadataValue(
+            title
+        )
 
         guard !cleanedTitle.isEmpty else {
             return
         }
 
+        deliverMetadataUpdate(
+            cleanedTitle
+        )
+    }
+
+    private func deliverMetadataUpdate(
+        _ streamTitle: String
+    ) {
+        lock.lock()
         let callbackSessionID = currentSessionID
+        lock.unlock()
 
         DispatchQueue.main.async { [weak self] in
-            guard let self,
-                  self.currentSessionID == callbackSessionID else {
+            guard let self else {
+                return
+            }
+
+            self.lock.lock()
+            let isCurrentSession =
+                self.currentSessionID == callbackSessionID
+            self.lock.unlock()
+
+            guard isCurrentSession else {
                 return
             }
 
             self.onMetadataUpdate?(
-                cleanedTitle
+                streamTitle
             )
         }
     }
 
     // MARK: - Stream Title
 
-    private func extractStreamTitle(
+    private func extractRawStreamTitle(
         from text: String
     ) -> String? {
         let marker = "StreamTitle="
@@ -325,19 +584,68 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             return nil
         }
 
-        let metadata = String(
+        var metadata = String(
             text[range.upperBound...]
         )
         .trimmingCharacters(
             in: .whitespacesAndNewlines
         )
 
-        guard !metadata.isEmpty else {
-            return nil
+        guard let first = metadata.first else {
+            return ""
         }
 
+        if first == "'" || first == "\"" {
+            let quote = first
+
+            metadata.removeFirst()
+
+            let closingSequence = "\(quote);"
+
+            if let closingRange = metadata.range(
+                of: closingSequence
+            ) {
+                return String(
+                    metadata[..<closingRange.lowerBound]
+                )
+            }
+
+            if let lastQuote = metadata.lastIndex(
+                of: quote
+            ),
+            metadata.index(
+                after: lastQuote
+            ) == metadata.endIndex {
+                return String(
+                    metadata[..<lastQuote]
+                )
+            }
+
+            if let firstQuote = metadata.firstIndex(
+                of: quote
+            ) {
+                return String(
+                    metadata[..<firstQuote]
+                )
+            }
+        }
+
+        if let semicolon = metadata.firstIndex(
+            of: ";"
+        ) {
+            return String(
+                metadata[..<semicolon]
+            )
+        }
+
+        return metadata
+    }
+
+    private func parseStreamTitle(
+        from metadata: String
+    ) -> String? {
         // Format:
-        // StreamTitle='title="Sorry",artist="JUSTIN BIEBER",...';
+        // title="Sorry",artist="JUSTIN BIEBER",...
         if containsKeyValueTrack(metadata) {
             return extractKeyValueTrack(
                 from: metadata
@@ -345,16 +653,50 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         }
 
         // Format:
-        // StreamTitle='Artist - Title';
+        // Artist - Title
         // or:
-        // StreamTitle='Artist - text="Title" song_spot="..." ...';
+        // Artist - text="Title" song_spot="..." ...
         if metadata.contains(" - ") {
             return extractSeparatedTrack(
                 from: metadata
             )
         }
 
-        return nil
+        // Title-only stream: title="Title" ... or a plain title string.
+        if let quotedTitle = extractQuotedValue(
+            named: "title",
+            from: metadata
+        ) {
+            let cleanedTitle = cleanMetadataValue(
+                quotedTitle
+            )
+
+            return cleanedTitle.isEmpty
+                ? nil
+                : cleanedTitle
+        }
+
+        if metadata.range(
+            of: "artist=",
+            options: .caseInsensitive
+        ) != nil {
+            return nil
+        }
+
+        if metadata.range(
+            of: #"(^[-–—]\s)|(\s[-–—]$)|(^[-–—]$)"#,
+            options: .regularExpression
+        ) != nil {
+            return nil
+        }
+
+        guard !isServiceMetadata(
+            metadata
+        ) else {
+            return nil
+        }
+
+        return metadata
     }
 
     // MARK: - Key/Value Track
@@ -592,11 +934,26 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
             return utf8
         }
 
+        if let windows1251 = String(
+            data: data,
+            encoding: .windowsCP1251
+        ),
+        prefersWindows1251(windows1251) {
+            return windows1251
+        }
+
         if let windows1252 = String(
             data: data,
             encoding: .windowsCP1252
         ) {
             return windows1252
+        }
+
+        if let windows1251 = String(
+            data: data,
+            encoding: .windowsCP1251
+        ) {
+            return windows1251
         }
 
         if let isoLatin1 = String(
@@ -609,9 +966,40 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
         return ""
     }
 
+    private func prefersWindows1251(
+        _ text: String
+    ) -> Bool {
+        var letterCount = 0
+        var cyrillicCount = 0
+
+        for scalar in text.unicodeScalars {
+            guard CharacterSet.letters.contains(
+                scalar
+            ) else {
+                continue
+            }
+
+            letterCount += 1
+
+            if (0x0400...0x04FF).contains(
+                scalar.value
+            ) {
+                cyrillicCount += 1
+            }
+        }
+
+        guard cyrillicCount >= 2,
+              letterCount > 0 else {
+            return false
+        }
+
+        return Double(cyrillicCount)
+            / Double(letterCount) >= 0.3
+    }
+
     // MARK: - Headers
 
-    private func icyMetadataInterval(
+    func icyMetadataInterval(
         from response: HTTPURLResponse
     ) -> Int {
         guard let header = response.allHeaderFields.first(
@@ -629,24 +1017,33 @@ final class ICYMetadataReader: NSObject, URLSessionDataDelegate {
 
         if let stringValue = header.value as? String,
            let interval = Int(
-               stringValue.trimmingCharacters(
-                   in: .whitespacesAndNewlines
-               )
+                stringValue.trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                )
            ) {
-            return max(
-                0,
+            return validMetadataInterval(
                 interval
             )
         }
 
         if let number = header.value as? NSNumber {
-            return max(
-                0,
+            return validMetadataInterval(
                 number.intValue
             )
         }
 
         return 0
+    }
+
+    private func validMetadataInterval(
+        _ interval: Int
+    ) -> Int {
+        guard interval > 0,
+              interval <= maxMetadataInterval else {
+            return 0
+        }
+
+        return interval
     }
 
     private func makeStreamInfo(

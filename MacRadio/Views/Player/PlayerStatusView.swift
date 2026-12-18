@@ -48,39 +48,31 @@ struct PlayerStatusView: View {
     // MARK: - Compact
 
     private var compactLayout: some View {
-        HStack(
-            alignment: .top,
-            spacing: 12
-        ) {
-            artworkView(
-                width: 88,
-                height: 88
-            )
-
-            VStack(
-                alignment: .leading,
-                spacing: 7
+        VStack(spacing: 10) {
+            HStack(
+                alignment: .center,
+                spacing: 12
             ) {
-                compactTrackInfo
+                artworkView(
+                    width: 88,
+                    height: 88
+                )
 
-                PlayerControlsView(
-                    player: player,
-                    settings: appState.settings,
-                    layout: .compact,
-                    statusColor: playerStatusColor,
-                    previousStation: previousStation,
-                    nextStation: nextStation
-                )
-                .frame(
-                    maxWidth: .infinity,
-                    alignment: .leading
-                )
+                compactTrackInfo
             }
-            .frame(
-                maxWidth: .infinity,
-                alignment: .leading
+
+            PlayerControlsView(
+                player: player,
+                settings: appState.settings,
+                layout: .compact,
+                statusColor: playerStatusColor,
+                previousStation: previousStation,
+                nextStation: nextStation
             )
         }
+        .frame(
+            maxWidth: .infinity
+        )
     }
 
     // MARK: - Artwork
@@ -144,6 +136,7 @@ struct PlayerStatusView: View {
             isActive:
                 player.state == .playing
         )
+        .accessibilityHidden(true)
     }
 
     // MARK: - Track Info
@@ -197,6 +190,26 @@ struct PlayerStatusView: View {
             minHeight: 48,
             alignment: .top
         )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(trackAccessibilityLabel)
+    }
+
+    private var trackAccessibilityLabel: String {
+        var parts: [String] = [
+            player.currentTitle.isEmpty
+                ? stateTitle
+                : player.currentTitle
+        ]
+
+        if !player.currentArtist.isEmpty {
+            parts.append(player.currentArtist)
+        }
+
+        if let stationName = player.currentStation?.name {
+            parts.append(stationName)
+        }
+
+        return parts.joined(separator: ", ")
     }
 
     private var compactTrackInfo: some View {
@@ -243,6 +256,8 @@ struct PlayerStatusView: View {
             minHeight: 48,
             alignment: .topLeading
         )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(trackAccessibilityLabel)
     }
 
     // MARK: - State

@@ -6,37 +6,150 @@
 import Foundation
 import Combine
 
+enum StationMutationError: LocalizedError, Equatable {
+    case duplicateURL
+    case duplicateName
+    case duplicateStation
+    case notUserStation
+    case saveFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .duplicateURL:
+            return "A station with this stream URL already exists."
+
+        case .duplicateName:
+            return "A station with this name already exists."
+
+        case .duplicateStation:
+            return "This station already exists."
+
+        case .notUserStation:
+            return "This station cannot be edited."
+
+        case .saveFailed(let message):
+            return message
+        }
+    }
+}
+
 @MainActor
 final class StationManager: ObservableObject {
 
     @Published private(set) var stations: [RadioStation] = []
     @Published private(set) var userStations: [RadioStation] = []
+    @Published private(set) var errorMessage: String?
 
     @Published private(set) var currentIndex = 0
     @Published private(set) var hasSelectedStation = false
 
-    private let loader = StationLoader()
-    private let storage = StationStorage()
+    private let loader: StationLoader
+    private let storage: any StationStoring
     private let settings: AppSettings
 
     init(
-        settings: AppSettings
+        settings: AppSettings,
+        loader: StationLoader? = nil,
+        storage: (any StationStoring)? = nil
     ) {
         self.settings = settings
+        self.loader = loader ?? StationLoader()
+        self.storage = storage ?? StationStorage()
+
         load()
     }
 
     // MARK: - Loading
 
     func load() {
-        let bundledStations = loader.load()
-        let savedUserStations = storage.load()
+        let bundledResult = loader.load()
+        let savedResult = storage.load()
+
+        let bundledStations = bundledResult.stations
+        let bundledIDs = Set(
+            bundledStations.map(\.id)
+        )
+        let bundledURLs = Set(
+            bundledStations.map {
+                $0.streamURL.absoluteString
+            }
+        )
+
+        var conflictingCount = 0
+
+        let savedUserStations =
+            savedResult.stations.filter { station in
+                let conflicts =
+                    bundledIDs.contains(station.id)
+                    || bundledURLs.contains(
+                        station.streamURL.absoluteString
+                    )
+
+                if conflicts {
+                    conflictingCount += 1
+                }
+
+                return !conflicts
+            }
 
         userStations = savedUserStations
         stations = bundledStations + savedUserStations
 
         restoreFavorites()
         restoreLastStation()
+
+        var messages: [String] = []
+
+        if let error = bundledResult.error {
+            messages.append(
+                "Built-in stations: \(error.localizedDescription)"
+            )
+        }
+
+        if bundledResult.skippedCount > 0 {
+            messages.append(
+                "Skipped \(bundledResult.skippedCount) invalid entries in the built-in station list."
+            )
+        }
+
+        if let error = savedResult.error {
+            messages.append(
+                error.localizedDescription
+            )
+        }
+
+        if savedResult.skippedCount > 0 {
+            messages.append(
+                "Skipped \(savedResult.skippedCount) invalid saved station entries."
+            )
+        }
+
+        if conflictingCount > 0 {
+            messages.append(
+                "Removed \(conflictingCount) saved station\(conflictingCount == 1 ? "" : "s") conflicting with built-in stations."
+            )
+        }
+
+        if savedResult.skippedCount > 0
+            || conflictingCount > 0 {
+            if let saveError = storage.save(
+                userStations
+            ) {
+                messages.append(
+                    saveError.localizedDescription
+                )
+            }
+        }
+
+        errorMessage = messages.isEmpty
+            ? nil
+            : messages.joined(
+                separator: "\n"
+            )
+    }
+
+    func clearError() {
+        errorMessage = nil
     }
 
     // MARK: - Current Station
@@ -138,34 +251,72 @@ final class StationManager: ObservableObject {
 
     func addStation(
         _ station: RadioStation
-    ) -> Bool {
-        guard !stations.contains(
+    ) -> StationMutationError? {
+        if stations.contains(
             where: { $0.id == station.id }
-        ) else {
-            return false
+        ) {
+            return .duplicateStation
+        }
+
+        if stations.contains(
+            where: { $0.streamURL == station.streamURL }
+        ) {
+            return .duplicateURL
+        }
+
+        if hasStation(
+            named: station.name,
+            excluding: nil
+        ) {
+            return .duplicateName
         }
 
         userStations.append(station)
         stations.append(station)
 
-        saveUserStations()
+        if let saveError = storage.save(
+            userStations
+        ) {
+            userStations.removeLast()
+            stations.removeLast()
 
-        return true
+            return .saveFailed(
+                saveError.localizedDescription
+            )
+        }
+
+        return nil
     }
 
     func updateStation(
         _ station: RadioStation
-    ) -> Bool {
+    ) -> StationMutationError? {
         guard let userIndex = userStations.firstIndex(
             where: { $0.id == station.id }
         ) else {
-            return false
+            return .notUserStation
         }
 
         guard let stationIndex = stations.firstIndex(
             where: { $0.id == station.id }
         ) else {
-            return false
+            return .notUserStation
+        }
+
+        if stations.contains(
+            where: {
+                $0.id != station.id
+                    && $0.streamURL == station.streamURL
+            }
+        ) {
+            return .duplicateURL
+        }
+
+        if hasStation(
+            named: station.name,
+            excluding: station.id
+        ) {
+            return .duplicateName
         }
 
         let currentFavorite =
@@ -174,28 +325,63 @@ final class StationManager: ObservableObject {
         var updatedStation = station
         updatedStation.isFavorite = currentFavorite
 
+        let previousUserStation =
+            userStations[userIndex]
+        let previousStation =
+            stations[stationIndex]
+
         userStations[userIndex] = updatedStation
         stations[stationIndex] = updatedStation
 
-        saveUserStations()
+        if let saveError = storage.save(
+            userStations
+        ) {
+            userStations[userIndex] =
+                previousUserStation
+            stations[stationIndex] =
+                previousStation
+
+            return .saveFailed(
+                saveError.localizedDescription
+            )
+        }
+
         saveFavorites()
 
-        return true
+        return nil
     }
 
     func deleteStation(
         _ station: RadioStation
-    ) -> Bool {
+    ) -> StationMutationError? {
         guard let userIndex = userStations.firstIndex(
             where: { $0.id == station.id }
         ) else {
-            return false
+            let error = StationMutationError.notUserStation
+            errorMessage = error.localizedDescription
+            return error
         }
 
         guard let stationIndex = stations.firstIndex(
             where: { $0.id == station.id }
         ) else {
-            return false
+            let error = StationMutationError.notUserStation
+            errorMessage = error.localizedDescription
+            return error
+        }
+
+        let updatedUserStations = userStations.filter {
+            $0.id != station.id
+        }
+
+        if let saveError = storage.save(
+            updatedUserStations
+        ) {
+            let error = StationMutationError.saveFailed(
+                saveError.localizedDescription
+            )
+            errorMessage = error.localizedDescription
+            return error
         }
 
         let wasCurrentStation =
@@ -216,6 +402,8 @@ final class StationManager: ObservableObject {
             hasSelectedStation = false
             currentIndex = 0
             settings.lastStationID = ""
+        } else if stationIndex < currentIndex {
+            currentIndex -= 1
         } else if currentIndex >= stations.count {
             currentIndex = max(
                 0,
@@ -223,13 +411,30 @@ final class StationManager: ObservableObject {
             )
         }
 
-        saveUserStations()
-
-        return true
+        return nil
     }
 
-    private func saveUserStations() {
-        storage.save(userStations)
+    private func hasStation(
+        named name: String,
+        excluding stationID: UUID?
+    ) -> Bool {
+        let normalizedName = name
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+            .lowercased()
+
+        return stations.contains { existing in
+            guard existing.id != stationID else {
+                return false
+            }
+
+            return existing.name
+                .trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                )
+                .lowercased() == normalizedName
+        }
     }
 
     // MARK: - Recent Stations
@@ -275,6 +480,8 @@ final class StationManager: ObservableObject {
         guard let index = stations.firstIndex(
             where: { $0.id == station.id }
         ) else {
+            errorMessage =
+                "This station is no longer available."
             return
         }
 
@@ -286,7 +493,17 @@ final class StationManager: ObservableObject {
             userStations[userIndex].isFavorite =
                 stations[index].isFavorite
 
-            saveUserStations()
+            if let saveError = storage.save(
+                userStations
+            ) {
+                stations[index].isFavorite.toggle()
+                userStations[userIndex].isFavorite =
+                    stations[index].isFavorite
+
+                errorMessage =
+                    saveError.localizedDescription
+                return
+            }
         }
 
         saveFavorites()

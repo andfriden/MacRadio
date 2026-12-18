@@ -22,8 +22,16 @@ extension RadioPlayer {
             options: [.initial, .new]
         )
         .receive(on: DispatchQueue.main)
-        .sink { [weak self] status in
-            self?.handleItemStatus(
+        .sink { [weak self, weak player, weak item] status in
+            guard let self,
+                  let player,
+                  let item,
+                  self.player === player,
+                  self.playerItem === item else {
+                return
+            }
+
+            self.handleItemStatus(
                 status
             )
         }
@@ -36,8 +44,16 @@ extension RadioPlayer {
             options: [.initial, .new]
         )
         .receive(on: DispatchQueue.main)
-        .sink { [weak self] status in
-            self?.handleTimeControlStatus(
+        .sink { [weak self, weak player, weak item] status in
+            guard let self,
+                  let player,
+                  let item,
+                  self.player === player,
+                  self.playerItem === item else {
+                return
+            }
+
+            self.handleTimeControlStatus(
                 status
             )
         }
@@ -51,7 +67,9 @@ extension RadioPlayer {
     ) {
         switch status {
         case .unknown:
-            if state != .paused {
+            if state != .paused,
+               state != .failed,
+               state != .reconnecting {
                 state = .connecting
             }
 
@@ -101,8 +119,10 @@ extension RadioPlayer {
             beginStallDetection()
 
         case .playing:
-            guard player?.currentItem?.status ==
-                    .readyToPlay else {
+            guard state != .failed,
+                  state != .reconnecting,
+                  player?.currentItem?.status
+                    == .readyToPlay else {
                 return
             }
 
@@ -125,31 +145,27 @@ extension RadioPlayer {
 
         cancelStallDetection()
 
-        stallTask = Task { [weak self] in
-            guard let self else {
-                return
-            }
+        let timeout = stallTimeoutNanoseconds
 
+        stallTask = Task { [weak self] in
             do {
                 try await Task.sleep(
-                    nanoseconds: stallTimeoutNanoseconds
+                    nanoseconds: timeout
                 )
             } catch {
                 return
             }
 
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled,
+                  let self,
+                  self.state == .buffering,
+                  self.currentStation != nil else {
                 return
             }
 
-            guard state == .buffering,
-                  currentStation != nil else {
-                return
-            }
+            self.stallTask = nil
 
-            stallTask = nil
-
-            handlePlaybackFailure()
+            self.handlePlaybackFailure()
         }
     }
 
@@ -164,52 +180,48 @@ extension RadioPlayer {
         cancelStallDetection()
 
         guard currentStation != nil else {
+            teardownCurrentStream()
             state = .failed
             return
         }
 
         guard reconnectAttempts < maxReconnectAttempts else {
-            reconnectTask = nil
+            teardownCurrentStream()
             state = .failed
-
-            metadataService.stop()
-            currentTrack = nil
 
             return
         }
 
         reconnectAttempts += 1
 
+        let reconnectDelay = reconnectDelayNanoseconds(
+            forAttempt: reconnectAttempts
+        )
+
         state = .reconnecting
 
         reconnectTask?.cancel()
 
         reconnectTask = Task { [weak self] in
-            guard let self else {
-                return
-            }
-
             do {
                 try await Task.sleep(
                     nanoseconds:
-                        reconnectDelayNanoseconds
+                        reconnectDelay
                 )
             } catch {
                 return
             }
 
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled,
+                  let self,
+                  self.state == .reconnecting,
+                  let station = self.currentStation else {
                 return
             }
 
-            guard state == .reconnecting,
-                  let station = currentStation else {
-                return
-            }
+            self.reconnectTask = nil
 
-            reconnectTask = nil
-
-            reconnect(
+            self.reconnect(
                 station: station
             )
         }
@@ -223,6 +235,8 @@ extension RadioPlayer {
         }
 
         teardownCurrentStream()
+
+        state = .connecting
 
         startStream(
             for: station

@@ -8,9 +8,43 @@ import AppKit
 
 struct MenuBarView: View {
 
+    private enum OverlayPage: Equatable {
+        case allStations
+        case settings
+    }
+
     @EnvironmentObject private var appState: AppState
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
+    @State private var overlay: OverlayPage?
 
     var body: some View {
+        mainContent
+            .opacity(overlay == nil ? 1 : 0)
+            .allowsHitTesting(overlay == nil)
+            .accessibilityHidden(overlay != nil)
+            .overlay(alignment: .topTrailing) {
+                overlayContent
+            }
+            .clipped()
+            .frame(
+                width: 320
+            )
+            .background(
+                .ultraThinMaterial
+            )
+            .animation(
+                reduceMotion
+                    ? nil
+                    : .easeInOut(duration: 0.22),
+                value: overlay
+            )
+    }
+
+    // MARK: - Main Content
+
+    private var mainContent: some View {
         VStack(spacing: 0) {
             header
 
@@ -26,8 +60,15 @@ struct MenuBarView: View {
 
             MenuBarFavoritesView()
 
-            MenuBarStationListView()
-                .padding(.top, 12)
+            MenuBarStationListView(
+                onShowAllStations: {
+                    overlay = .allStations
+                },
+                onOpenSettings: {
+                    overlay = .settings
+                }
+            )
+            .padding(.top, 12)
 
             Divider()
                 .opacity(0.35)
@@ -41,9 +82,56 @@ struct MenuBarView: View {
         .frame(
             width: 320
         )
-        .background(
-            .ultraThinMaterial
-        )
+    }
+
+    // MARK: - Overlay
+
+    @ViewBuilder
+    private var overlayContent: some View {
+        switch overlay {
+        case .allStations:
+            AllStationsView(
+                isPresented: Binding(
+                    get: {
+                        overlay == .allStations
+                    },
+                    set: { isPresented in
+                        if !isPresented {
+                            overlay = nil
+                        }
+                    }
+                )
+            )
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .top
+            )
+            .transition(
+                reduceMotion
+                    ? .identity
+                    : .move(edge: .trailing)
+            )
+
+        case .settings:
+            SettingsView {
+                overlay = nil
+            }
+            .environmentObject(appState)
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .top
+            )
+            .transition(
+                reduceMotion
+                    ? .identity
+                    : .move(edge: .trailing)
+            )
+
+        case nil:
+            EmptyView()
+        }
     }
 
     // MARK: - Header
@@ -63,6 +151,7 @@ struct MenuBarView: View {
             .foregroundStyle(
                 playerStatusColor
             )
+            .accessibilityHidden(true)
 
             Text("MacRadio")
                 .font(
@@ -89,6 +178,7 @@ struct MenuBarView: View {
                     width: 6,
                     height: 6
                 )
+                .accessibilityHidden(true)
 
             Text(
                 playerStatusTitle
@@ -114,6 +204,9 @@ struct MenuBarView: View {
                         .opacity(0.12)
                 )
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Player status")
+        .accessibilityValue(playerStatusTitle)
     }
 
     // MARK: - Quit

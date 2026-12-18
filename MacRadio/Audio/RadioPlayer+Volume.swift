@@ -16,7 +16,10 @@ extension RadioPlayer {
         _ value: Double
     ) {
 
-        settings.volume = value
+        settings.volume = min(
+            max(value, 0),
+            1
+        )
 
         applyVolume()
     }
@@ -44,8 +47,13 @@ extension RadioPlayer {
 
         } else {
 
+            let clampedVolume = min(
+                max(settings.volume, 0),
+                1
+            )
+
             player.volume = Float(
-                settings.volume
+                clampedVolume
             )
         }
     }

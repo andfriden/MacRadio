@@ -8,18 +8,12 @@ import SwiftUI
 struct MenuBarStationListView: View {
 
     @EnvironmentObject private var appState: AppState
-    @Environment(\.openSettings) private var openSettings
 
-    @State private var showingAllStations = false
+    let onShowAllStations: () -> Void
+    let onOpenSettings: () -> Void
 
     var body: some View {
-        if showingAllStations {
-            AllStationsView(
-                isPresented: $showingAllStations
-            )
-        } else {
-            recentStationsView
-        }
+        recentStationsView
     }
 
     // MARK: - Recent Stations
@@ -89,7 +83,7 @@ struct MenuBarStationListView: View {
 
     private var allStationsButton: some View {
         Button {
-            showingAllStations = true
+            onShowAllStations()
         } label: {
             HStack(spacing: 8) {
                 Image(
@@ -103,6 +97,7 @@ struct MenuBarStationListView: View {
                     )
                 )
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
 
                 Text("All Stations")
                     .font(
@@ -124,6 +119,7 @@ struct MenuBarStationListView: View {
                     )
                 )
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
@@ -138,11 +134,13 @@ struct MenuBarStationListView: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Show all stations")
+        .help("Show all stations")
     }
 
     private var settingsButton: some View {
         Button {
-            openSettings()
+            onOpenSettings()
         } label: {
             HStack(spacing: 8) {
                 Image(
@@ -155,6 +153,7 @@ struct MenuBarStationListView: View {
                     )
                 )
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
 
                 Text("Settings")
                     .font(
@@ -179,6 +178,8 @@ struct MenuBarStationListView: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Open settings")
+        .help("Open settings")
     }
 
     // MARK: - Station Row
@@ -224,6 +225,7 @@ struct MenuBarStationListView: View {
                     : .secondary
                 )
                 .frame(width: 18)
+                .accessibilityHidden(true)
 
                 Text(station.name)
                     .font(
@@ -236,6 +238,14 @@ struct MenuBarStationListView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(station.name)
+        .accessibilityValue(
+            current
+                ? "Current station"
+                : ""
+        )
+        .accessibilityHint("Play station")
+        .help("Play \(station.name)")
     }
 
     private func favoriteButton(
@@ -265,8 +275,14 @@ struct MenuBarStationListView: View {
                 ? .yellow
                 : .secondary
             )
+            .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(
+            isFavorite
+                ? "Remove \(station.name) from favorites"
+                : "Add \(station.name) to favorites"
+        )
         .help(
             isFavorite
             ? "Remove from favorites"
@@ -307,5 +323,6 @@ struct MenuBarStationListView: View {
             .tracking(0.8)
             .foregroundStyle(.secondary)
             .padding(.horizontal, 3)
+            .accessibilityAddTraits(.isHeader)
     }
 }

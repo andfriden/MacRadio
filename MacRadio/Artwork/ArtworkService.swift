@@ -7,6 +7,7 @@ import Foundation
 import AppKit
 import Combine
 
+@MainActor
 final class ArtworkService: ObservableObject {
 
     @Published var image: NSImage?
@@ -21,10 +22,18 @@ final class ArtworkService: ObservableObject {
         let artworkUrl100: URL?
     }
 
+    private enum ArtworkCacheEntry {
+        case found(URL)
+        case notFound
+    }
+
     private let session: URLSession
     private let imageCache = NSCache<NSURL, NSImage>()
 
-    private var artworkCache: [String: URL] = [:]
+    private var artworkCache: [String: ArtworkCacheEntry] = [:]
+    private var artworkCacheKeys: [String] = []
+    private let artworkCacheLimit = 200
+
     private var imageTask: URLSessionDataTask?
     private var loadID = UUID()
 
@@ -37,16 +46,19 @@ final class ArtworkService: ObservableObject {
         imageCache.totalCostLimit = 50 * 1024 * 1024
     }
 
+    deinit {
+        imageTask?.cancel()
+    }
+
     // MARK: - Artwork Search
 
     func artwork(
         for track: Track
     ) async -> URL? {
-        let artist = normalizedText(track.artist)
-        let title = normalizedText(track.title)
+        let artist = canonicalText(track.artist)
+        let title = canonicalText(track.title)
 
-        guard !artist.isEmpty,
-              !title.isEmpty else {
+        guard !title.isEmpty else {
             return nil
         }
 
@@ -55,79 +67,70 @@ final class ArtworkService: ObservableObject {
             title: title
         )
 
-        if let cachedURL = artworkCache[key] {
-            return cachedURL
+        if let cachedEntry = cachedArtwork(
+            forKey: key
+        ) {
+            switch cachedEntry {
+            case .found(let url):
+                return url
+
+            case .notFound:
+                return nil
+            }
         }
 
-        guard var components = URLComponents(
-            string: "https://itunes.apple.com/search"
-        ) else {
-            return nil
-        }
-
-        components.queryItems = [
-            URLQueryItem(
-                name: "term",
-                value: "\(artist) \(title)"
-            ),
-            URLQueryItem(
-                name: "country",
-                value: "US"
-            ),
-            URLQueryItem(
-                name: "media",
-                value: "music"
-            ),
-            URLQueryItem(
-                name: "entity",
-                value: "musicTrack"
-            ),
-            URLQueryItem(
-                name: "limit",
-                value: "5"
-            )
-        ]
-
-        guard let url = components.url else {
+        guard !Task.isCancelled else {
             return nil
         }
 
         do {
-            let (data, response) = try await session.data(
-                from: url
-            )
+            for country in searchStorefronts() {
+                guard !Task.isCancelled else {
+                    return nil
+                }
 
-            guard isSuccessfulResponse(response) else {
-                return nil
+                let results = try await search(
+                    artist: artist,
+                    title: title,
+                    country: country
+                )
+
+                guard !Task.isCancelled else {
+                    return nil
+                }
+
+                if let artworkURL = bestMatch(
+                    results: results,
+                    artist: artist,
+                    title: title
+                ) {
+                    let highResolutionURL =
+                        makeHighResolutionURL(
+                            artworkURL
+                        )
+
+                    storeArtworkCache(
+                        .found(highResolutionURL),
+                        forKey: key
+                    )
+
+                    return highResolutionURL
+                }
             }
-
-            let searchResponse = try JSONDecoder().decode(
-                SearchResponse.self,
-                from: data
-            )
-
-            guard let artworkURL = bestMatch(
-                results: searchResponse.results,
-                artist: artist,
-                title: title
-            ) else {
-                return nil
-            }
-
-            let highResolutionURL = makeHighResolutionURL(
-                artworkURL
-            )
-
-            artworkCache[key] = highResolutionURL
-
-            return highResolutionURL
         } catch {
-            guard !isCancellationError(error) else {
+            guard !Self.isCancellationError(error) else {
                 return nil
             }
 
             return nil
         }
+
+        storeArtworkCache(
+            .notFound,
+            forKey: key
+        )
+
+        return nil
     }
 
     // MARK: - Image Loading
@@ -154,58 +157,157 @@ final class ArtworkService: ObservableObject {
 
         image = nil
 
-        imageTask = session.dataTask(
+        let task = session.dataTask(
             with: url
         ) { [weak self] data, response, error in
-            guard let self else {
-                return
-            }
-
             guard error == nil,
-                  isSuccessfulResponse(response),
-                  let data,
-                  let image = NSImage(data: data) else {
+                  Self.isSuccessfulResponse(response),
+                  let data else {
+                Task { @MainActor [weak self] in
+                    guard let self,
+                          self.loadID == currentLoadID else {
+                        return
+                    }
+
+                    self.imageTask = nil
+                }
+
                 return
             }
 
-            DispatchQueue.main.async {
-                guard self.loadID == currentLoadID else {
+            let cost = data.count
+
+            Task { @MainActor [weak self] in
+                guard let self,
+                      self.loadID == currentLoadID else {
+                    return
+                }
+
+                self.imageTask = nil
+
+                guard let image = NSImage(data: data) else {
                     return
                 }
 
                 self.imageCache.setObject(
                     image,
                     forKey: url as NSURL,
-                    cost: data.count
+                    cost: cost
                 )
 
                 self.image = image
-                self.imageTask = nil
             }
         }
 
-        imageTask?.resume()
+        imageTask = task
+        task.resume()
     }
 
-    // MARK: - Search Helpers
+    // MARK: - Search Request
+
+    private func search(
+        artist: String,
+        title: String,
+        country: String
+    ) async throws -> [Result] {
+        let term = artist.isEmpty
+            ? title
+            : "\(artist) \(title)"
+
+        guard var components = URLComponents(
+            string: "https://itunes.apple.com/search"
+        ) else {
+            return []
+        }
+
+        components.queryItems = [
+            URLQueryItem(
+                name: "term",
+                value: term
+            ),
+            URLQueryItem(
+                name: "country",
+                value: country
+            ),
+            URLQueryItem(
+                name: "media",
+                value: "music"
+            ),
+            URLQueryItem(
+                name: "entity",
+                value: "musicTrack"
+            ),
+            URLQueryItem(
+                name: "limit",
+                value: "10"
+            )
+        ]
+
+        guard let url = components.url else {
+            return []
+        }
+
+        let (data, response) = try await session.data(
+            from: url
+        )
+
+        guard Self.isSuccessfulResponse(response) else {
+            throw URLError(.badServerResponse)
+        }
+
+        let searchResponse = try JSONDecoder().decode(
+            SearchResponse.self,
+            from: data
+        )
+
+        return searchResponse.results
+    }
+
+    private func searchStorefronts() -> [String] {
+        var countries: [String] = []
+
+        if let region = Locale.current.region?
+            .identifier
+            .uppercased(),
+           region.count == 2 {
+            countries.append(region)
+        }
+
+        for fallback in ["RU", "US"]
+            where !countries.contains(fallback) {
+            countries.append(fallback)
+        }
+
+        return countries
+    }
+
+    // MARK: - Match Helpers
 
     private func bestMatch(
         results: [Result],
         artist: String,
         title: String
     ) -> URL? {
-        if let exactMatch = results.first(
-            where: { result in
-                normalize(result.artistName ?? "") == artist
-                    && normalize(result.trackName ?? "") == title
+        results.first { result in
+            guard let trackName = result.trackName else {
+                return false
             }
-        ) {
-            return exactMatch.artworkUrl100
-        }
 
-        return results
-            .compactMap(\.artworkUrl100)
-            .first
+            guard canonicalText(trackName) == title else {
+                return false
+            }
+
+            if artist.isEmpty {
+                return true
+            }
+
+            guard let artistName = result.artistName else {
+                return false
+            }
+
+            return canonicalText(artistName) == artist
+        }?
+        .artworkUrl100
     }
 
     private func makeHighResolutionURL(
@@ -222,6 +324,8 @@ final class ArtworkService: ObservableObject {
         ) ?? url
     }
 
+    // MARK: - Cache
+
     private func cacheKey(
         artist: String,
         title: String
@@ -229,28 +333,101 @@ final class ArtworkService: ObservableObject {
         "\(artist)|\(title)"
     }
 
-    private func normalizedText(
-        _ value: String
-    ) -> String {
-        normalize(value)
+    private func cachedArtwork(
+        forKey key: String
+    ) -> ArtworkCacheEntry? {
+        guard let entry = artworkCache[key] else {
+            return nil
+        }
+
+        if let index = artworkCacheKeys.firstIndex(
+            of: key
+        ) {
+            artworkCacheKeys.remove(
+                at: index
+            )
+            artworkCacheKeys.append(key)
+        }
+
+        return entry
     }
 
-    private func normalize(
+    private func storeArtworkCache(
+        _ entry: ArtworkCacheEntry,
+        forKey key: String
+    ) {
+        artworkCache[key] = entry
+
+        if let index = artworkCacheKeys.firstIndex(
+            of: key
+        ) {
+            artworkCacheKeys.remove(
+                at: index
+            )
+        }
+
+        artworkCacheKeys.append(key)
+
+        while artworkCacheKeys.count > artworkCacheLimit {
+            let oldestKey = artworkCacheKeys.removeFirst()
+            artworkCache.removeValue(
+                forKey: oldestKey
+            )
+        }
+    }
+
+    // MARK: - Normalization
+
+    private func canonicalText(
         _ value: String
     ) -> String {
-        value
-            .lowercased()
-            .trimmingCharacters(
-                in: .whitespacesAndNewlines
+        var text = value
+
+        text = text.replacingOccurrences(
+            of: #"\s*[\(\[\{][^\)\]\}]*[\)\]\}]"#,
+            with: "",
+            options: .regularExpression
+        )
+
+        text = text.replacingOccurrences(
+            of: #"\s+(feat\.?|ft\.?|featuring)\s+.*$"#,
+            with: "",
+            options: [
+                .regularExpression,
+                .caseInsensitive
+            ]
+        )
+
+        text = text.replacingOccurrences(
+            of: #"\s+-\s+(remaster(ed)?|radio edit|single version|album version|live|mono|stereo|instrumental|acoustic).*$"#,
+            with: "",
+            options: [
+                .regularExpression,
+                .caseInsensitive
+            ]
+        )
+
+        return text
+            .folding(
+                options: [
+                    .caseInsensitive,
+                    .diacriticInsensitive
+                ],
+                locale: .current
             )
             .replacingOccurrences(
-                of: "\\s+",
+                of: "[^\\p{L}\\p{N}]+",
                 with: " ",
                 options: .regularExpression
             )
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
     }
 
-    private func isSuccessfulResponse(
+    // MARK: - Response Helpers
+
+    private nonisolated static func isSuccessfulResponse(
         _ response: URLResponse?
     ) -> Bool {
         guard let response = response as? HTTPURLResponse else {
@@ -260,7 +437,7 @@ final class ArtworkService: ObservableObject {
         return 200..<300 ~= response.statusCode
     }
 
-    private func isCancellationError(
+    private nonisolated static func isCancellationError(
         _ error: Error
     ) -> Bool {
         guard let urlError = error as? URLError else {
