@@ -72,30 +72,22 @@ final class AppState: ObservableObject {
             artworkService: artworkService
         )
 
+        func play(_ station: RadioStation?) {
+            guard let station else {
+                return
+            }
+
+            player.play(station: station)
+        }
+
         let mediaCommandService = MediaCommandService(
             player: player,
             artworkService: artworkService,
             nextStation: {
-                guard let station =
-                    stationManager.nextStation()
-                else {
-                    return
-                }
-
-                player.play(
-                    station: station
-                )
+                play(stationManager.nextStation())
             },
             previousStation: {
-                guard let station =
-                    stationManager.previousStation()
-                else {
-                    return
-                }
-
-                player.play(
-                    station: station
-                )
+                play(stationManager.previousStation())
             }
         )
 
@@ -118,6 +110,22 @@ final class AppState: ObservableObject {
         _ station: RadioStation
     ) {
         stationManager.select(station)
+        player.play(station: station)
+    }
+
+    func playNextStation() {
+        guard let station = stationManager.nextStation() else {
+            return
+        }
+
+        player.play(station: station)
+    }
+
+    func playPreviousStation() {
+        guard let station = stationManager.previousStation() else {
+            return
+        }
+
         player.play(station: station)
     }
 

@@ -204,9 +204,6 @@ final class MediaCommandService {
         _ publisher: Publisher
     ) where Publisher.Failure == Never {
         publisher
-            .receive(
-                on: DispatchQueue.main
-            )
             .sink { [weak self] _ in
                 self?.updateNowPlayingInfo()
             }

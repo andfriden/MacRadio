@@ -8,9 +8,7 @@
 import Foundation
 
 
-struct Track: Identifiable, Equatable {
-
-    let id = UUID()
+struct Track: Equatable {
 
     var artist: String
 

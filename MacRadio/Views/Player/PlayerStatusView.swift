@@ -39,8 +39,12 @@ struct PlayerStatusView: View {
                 settings: appState.settings,
                 layout: .classic,
                 statusColor: playerStatusColor,
-                previousStation: previousStation,
-                nextStation: nextStation
+                previousStation: {
+                    appState.playPreviousStation()
+                },
+                nextStation: {
+                    appState.playNextStation()
+                }
             )
         }
     }
@@ -66,8 +70,12 @@ struct PlayerStatusView: View {
                 settings: appState.settings,
                 layout: .compact,
                 statusColor: playerStatusColor,
-                previousStation: previousStation,
-                nextStation: nextStation
+                previousStation: {
+                    appState.playPreviousStation()
+                },
+                nextStation: {
+                    appState.playNextStation()
+                }
             )
         }
         .frame(
@@ -260,31 +268,5 @@ struct PlayerStatusView: View {
 
     private var playerStatusColor: Color {
         player.state.statusColor
-    }
-
-    // MARK: - Station Navigation
-
-    private func nextStation() {
-        guard let station =
-            appState.stationManager.nextStation()
-        else {
-            return
-        }
-
-        appState.player.play(
-            station: station
-        )
-    }
-
-    private func previousStation() {
-        guard let station =
-            appState.stationManager.previousStation()
-        else {
-            return
-        }
-
-        appState.player.play(
-            station: station
-        )
     }
 }

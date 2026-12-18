@@ -587,8 +587,8 @@ final class MetadataServiceTests: XCTestCase {
         service.handleMetadata("Artist - Title")
 
         XCTAssertEqual(
-            service.currentTrack?.id,
-            track.id
+            service.currentTrack,
+            track
         )
     }
 

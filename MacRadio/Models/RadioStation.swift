@@ -6,40 +6,16 @@
 import Foundation
 
 struct RadioStation: Identifiable, Codable, Equatable {
-    let id: UUID
-    let name: String
-    let genre: String?
-    let streamURL: URL
-    let artworkURL: URL?
-    let country: String?
-    let tags: [String]
-    let description: String?
-    let websiteURL: URL?
-    var isFavorite: Bool
-
-    init(
-        id: UUID = UUID(),
-        name: String,
-        genre: String? = nil,
-        streamURL: URL,
-        artworkURL: URL? = nil,
-        country: String? = nil,
-        tags: [String] = [],
-        description: String? = nil,
-        websiteURL: URL? = nil,
-        isFavorite: Bool = false
-    ) {
-        self.id = id
-        self.name = name
-        self.genre = genre
-        self.streamURL = streamURL
-        self.artworkURL = artworkURL
-        self.country = country
-        self.tags = tags
-        self.description = description
-        self.websiteURL = websiteURL
-        self.isFavorite = isFavorite
-    }
+    var id: UUID = UUID()
+    var name: String
+    var genre: String? = nil
+    var streamURL: URL
+    var artworkURL: URL? = nil
+    var country: String? = nil
+    var tags: [String] = []
+    var description: String? = nil
+    var websiteURL: URL? = nil
+    var isFavorite: Bool = false
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -53,6 +29,9 @@ struct RadioStation: Identifiable, Codable, Equatable {
         case websiteURL
         case isFavorite
     }
+}
+
+extension RadioStation {
 
     init(
         from decoder: Decoder

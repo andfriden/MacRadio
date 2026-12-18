@@ -43,8 +43,7 @@ final class NotificationService: NSObject, ObservableObject {
         lastTrackID = nil
         center.delegate = self
 
-        observeTrack()
-        observePlayerState()
+        observePlayback()
         observeStation()
         observeSettings()
         observeApplicationActivation()
@@ -118,34 +117,18 @@ final class NotificationService: NSObject, ObservableObject {
 
     // MARK: - Observation
 
-    private func observeTrack() {
+    private func observePlayback() {
         player.$currentTrack
+            .combineLatest(
+                player.$state
+            )
             .receive(
                 on: DispatchQueue.main
             )
-            .sink { [weak self] track in
+            .sink { [weak self] track, state in
                 self?.handleTrackChange(
-                    track
-                )
-            }
-            .store(
-                in: &cancellables
-            )
-    }
-
-    private func observePlayerState() {
-        player.$state
-            .receive(
-                on: DispatchQueue.main
-            )
-            .sink { [weak self] state in
-                guard let self,
-                      state == .playing else {
-                    return
-                }
-
-                self.handleTrackChange(
-                    self.player.currentTrack
+                    track,
+                    state: state
                 )
             }
             .store(
@@ -207,7 +190,8 @@ final class NotificationService: NSObject, ObservableObject {
     // MARK: - Track Change
 
     private func handleTrackChange(
-        _ track: Track?
+        _ track: Track?,
+        state: PlayerState
     ) {
         guard settings.notificationsEnabled else {
             return
@@ -218,7 +202,7 @@ final class NotificationService: NSObject, ObservableObject {
             return
         }
 
-        guard player.state == .playing else {
+        guard state == .playing else {
             return
         }
 

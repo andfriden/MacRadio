@@ -1029,13 +1029,11 @@ final class ICYMetadataReader: NSObject, ObservableObject {
                 "icy-description",
                 from: response
             ),
-            websiteURL: URL(
-                string:
-                    headerValue(
-                        "icy-url",
-                        from: response
-                    ) ?? ""
-            ),
+            websiteURL: headerValue(
+                "icy-url",
+                from: response
+            )
+            .flatMap(URL.init(string:)),
             contentType: headerValue(
                 "content-type",
                 from: response
