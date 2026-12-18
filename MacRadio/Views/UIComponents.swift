@@ -32,10 +32,9 @@ extension PlayerState {
             return .green
         case .connecting:
             return .blue
-        case .buffering:
+        case .buffering,
+             .reconnecting:
             return .yellow
-        case .reconnecting:
-            return .orange
         case .failed:
             return .red
         case .paused,

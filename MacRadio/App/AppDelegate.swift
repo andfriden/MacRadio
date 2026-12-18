@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
         }
 
-        updateMenuBarIcon()
+        updateMenuBarIcon(for: appState.player.state)
     }
 
     private func setupPopover() {
@@ -151,8 +151,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func observePlayerState() {
         appState.player.$state
-            .sink { [weak self] _ in
-                self?.updateMenuBarIcon()
+            .sink { [weak self] state in
+                self?.updateMenuBarIcon(for: state)
             }
             .store(in: &cancellables)
     }
@@ -209,15 +209,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Menu Bar Icon
 
-    private var iconColor: NSColor? {
-        switch appState.player.state {
+    private func iconColor(
+        for state: PlayerState
+    ) -> NSColor? {
+        switch state {
         case .playing:
             return .systemGreen
 
-        case .connecting,
-             .buffering,
-             .reconnecting:
+        case .connecting:
             return .systemBlue
+
+        case .buffering,
+             .reconnecting:
+            return .systemYellow
 
         case .failed:
             return .systemRed
@@ -228,7 +232,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func updateMenuBarIcon() {
+    private func updateMenuBarIcon(
+        for state: PlayerState
+    ) {
         guard let button = statusItem.button,
               let image = NSImage(
                   named: "MacRadioSignal"
@@ -236,14 +242,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let templateImage =
-            image.copy() as? NSImage ?? image
-
-        templateImage.isTemplate = true
-
-        button.image = templateImage
+        button.contentTintColor = nil
         button.imagePosition = .imageOnly
-        button.contentTintColor = iconColor
+
+        guard let iconColor = iconColor(for: state) else {
+            let templateImage =
+                image.copy() as? NSImage ?? image
+
+            templateImage.isTemplate = true
+            button.image = templateImage
+
+            return
+        }
+
+        button.image = coloredImage(
+            from: image,
+            color: iconColor
+        )
+    }
+
+    private func coloredImage(
+        from image: NSImage,
+        color: NSColor
+    ) -> NSImage {
+        let coloredImage = NSImage(
+            size: image.size
+        )
+
+        coloredImage.lockFocus()
+
+        color.setFill()
+
+        let rect = NSRect(
+            origin: .zero,
+            size: image.size
+        )
+
+        rect.fill(using: .sourceOver)
+
+        image.draw(
+            in: rect,
+            from: .zero,
+            operation: .destinationIn,
+            fraction: 1.0
+        )
+
+        coloredImage.unlockFocus()
+
+        coloredImage.isTemplate = false
+
+        return coloredImage
     }
 
 }
