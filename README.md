@@ -149,9 +149,9 @@ Planned improvements include:
 
 ### License
 
-This project is currently under development.
+MacRadio is open-source software released under the [MIT License](LICENSE).
 
-License information will be added before the first public release.
+Copyright © 2026 Anders Friden.
 
 ---
 
@@ -294,9 +294,9 @@ MacRadio активно развивается.
 
 ### Лицензия
 
-Проект находится в активной разработке.
+MacRadio распространяется как открытое ПО по [лицензии MIT](LICENSE).
 
-Информация о лицензии будет добавлена перед первым публичным релизом.
+Copyright © 2026 Anders Friden.
 
 ---
 
