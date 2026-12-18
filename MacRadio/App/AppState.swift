@@ -6,160 +6,154 @@
 import Foundation
 import Combine
 
-
+@MainActor
 final class AppState: ObservableObject {
 
     static let shared = AppState()
 
-
-    // MARK: - Published State
-
     @Published var settings: AppSettings
-    @Published var player: RadioPlayer
-    @Published var stationManager: StationManager
-    @Published var artworkService: ArtworkService
 
-
-    // MARK: - Services
-
+    let player: RadioPlayer
+    let stationManager: StationManager
+    let artworkService: ArtworkService
     let mediaCommandService: MediaCommandService
     let notificationService: NotificationService
 
-
-    // MARK: - Cancellables
-
     private var cancellables = Set<AnyCancellable>()
 
-
-    // MARK: - Init
-
-    private init() {
-
-        let settings =
-            AppSettings()
-
-        let artworkService =
-            ArtworkService()
-
-        let stationManager =
-            StationManager(
-                settings: settings
-            )
-
-        let player =
-            RadioPlayer(
-                settings: settings,
-                artworkService: artworkService
-            )
-
+    init(
+        settings: AppSettings,
+        artworkService: ArtworkService,
+        stationManager: StationManager,
+        player: RadioPlayer,
+        mediaCommandService: MediaCommandService,
+        notificationService: NotificationService
+    ) {
         self.settings = settings
         self.artworkService = artworkService
         self.stationManager = stationManager
         self.player = player
+        self.mediaCommandService = mediaCommandService
+        self.notificationService = notificationService
 
+        bindObjectChanges(
+            from: player
+        )
 
-        self.mediaCommandService =
-            MediaCommandService(
-                player: player,
-                artworkService: artworkService,
-                nextStation: {
-                    [weak player, weak stationManager] in
+        bindObjectChanges(
+            from: stationManager
+        )
 
-                    AppState.changeStation(
-                        offset: 1,
-                        player: player,
-                        stationManager: stationManager
-                    )
-                },
-                previousStation: {
-                    [weak player, weak stationManager] in
+        bindObjectChanges(
+            from: settings
+        )
 
-                    AppState.changeStation(
-                        offset: -1,
-                        player: player,
-                        stationManager: stationManager
-                    )
-                }
-            )
+        bindObjectChanges(
+            from: notificationService
+        )
 
+        restoreCurrentStation()
 
-        self.notificationService =
-            NotificationService(
-                player: player,
-                settings: settings
-            )
-
-
-        player.objectWillChange
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
-            .store(
-                in: &cancellables
-            )
-
-
-        stationManager.objectWillChange
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
-            .store(
-                in: &cancellables
-            )
-
-
-        settings.objectWillChange
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
-            .store(
-                in: &cancellables
-            )
-
-
-        if let station =
-            stationManager.currentStation
-        {
-            player.currentStation =
-                station
+        if settings.restoreLastStationOnLaunch {
+            restoreAndPlayLastStation()
         }
-
 
         mediaCommandService.start()
         notificationService.start()
     }
 
+    convenience init() {
+        let settings = AppSettings()
 
-    // MARK: - Station Playback
+        let artworkService = ArtworkService()
 
-    func playStation(
-        _ station: RadioStation
-    ) {
-
-        stationManager.select(
-            station
+        let stationManager = StationManager(
+            settings: settings
         )
+
+        let player = RadioPlayer(
+            settings: settings,
+            artworkService: artworkService
+        )
+
+        let mediaCommandService = MediaCommandService(
+            player: player,
+            artworkService: artworkService,
+            nextStation: {
+                guard let station =
+                    stationManager.nextStation()
+                else {
+                    return
+                }
+
+                player.play(
+                    station: station
+                )
+            },
+            previousStation: {
+                guard let station =
+                    stationManager.previousStation()
+                else {
+                    return
+                }
+
+                player.play(
+                    station: station
+                )
+            }
+        )
+
+        let notificationService = NotificationService(
+            player: player,
+            settings: settings
+        )
+
+        self.init(
+            settings: settings,
+            artworkService: artworkService,
+            stationManager: stationManager,
+            player: player,
+            mediaCommandService: mediaCommandService,
+            notificationService: notificationService
+        )
+    }
+
+    private func restoreCurrentStation() {
+        guard let station =
+            stationManager.currentStation
+        else {
+            return
+        }
+
+        player.currentStation = station
+    }
+
+    private func restoreAndPlayLastStation() {
+        guard let station =
+            stationManager.currentStation
+        else {
+            return
+        }
 
         player.play(
             station: station
         )
     }
 
-
-    // MARK: - Station Navigation
-
-    static func changeStation(
-        offset: Int,
-        player: RadioPlayer?,
-        stationManager: StationManager?
+    // AppState forwards changes from its shared services because
+    // SwiftUI observes AppState, not each nested service independently.
+    private func bindObjectChanges<Object: ObservableObject>(
+        from object: Object
     ) {
-        guard let player, let stationManager else {
-            return
-        }
-        let station = offset > 0
-            ? stationManager.nextStation()
-            : stationManager.previousStation()
-        guard let station else { return }
-        player.play(station: station)
+        object.objectWillChange
+            .receive(
+                on: DispatchQueue.main
+            )
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(
+                in: &cancellables
+            )
     }
 }

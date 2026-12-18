@@ -5,271 +5,324 @@
 
 import SwiftUI
 
-
 struct MenuBarStationListView: View {
 
-    @EnvironmentObject var appState: AppState
+    @EnvironmentObject private var appState: AppState
 
-    @State private var showingAllStations = false
-
+    let onShowAllStations: () -> Void
+    let onOpenSettings: () -> Void
 
     var body: some View {
-
-        if showingAllStations {
-
-            AllStationsView(
-                isPresented: $showingAllStations
-            )
-
-        } else {
-
-            recentStationsView
-        }
+        recentStationsView
     }
-
 
     // MARK: - Recent Stations
 
     private var recentStationsView: some View {
-
         VStack(
             alignment: .leading,
-            spacing: 6
+            spacing: 8
         ) {
-
-            Text("Recent Stations")
-                .font(.headline)
-
+            sectionHeader("Recent Stations")
 
             if appState.stationManager.recentStations.isEmpty {
-
-                Text("No recent stations")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
+                emptyState
             } else {
-
-                VStack(
-                    spacing: 4
-                ) {
-
-                    ForEach(
-                        appState.stationManager.recentStations
-                    ) { station in
-
-                        recentStationRow(
-                            station
-                        )
-                    }
-                }
+                recentStationsList
             }
 
+            navigationButtons
+        }
+    }
 
-            Divider()
+    private var recentStationsList: some View {
+        VStack(spacing: 0) {
+            ForEach(
+                appState.stationManager.recentStations
+            ) { station in
+                recentStationRow(station)
+            }
+        }
+        .background(
+            RoundedRectangle(
+                cornerRadius: 11,
+                style: .continuous
+            )
+            .fill(
+                Color.white.opacity(0.055)
+            )
+        )
+        .overlay {
+            RoundedRectangle(
+                cornerRadius: 11,
+                style: .continuous
+            )
+            .stroke(
+                Color.white.opacity(0.045),
+                lineWidth: 1
+            )
+        }
+    }
 
+    private var emptyState: some View {
+        Text("No recent stations")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 4)
+    }
 
-            HStack {
+    // MARK: - Navigation
 
-                Button {
+    private var navigationButtons: some View {
+        HStack(spacing: 8) {
+            allStationsButton
 
-                    showingAllStations = true
+            settingsButton
+        }
+    }
 
-                } label: {
+    private var allStationsButton: some View {
+        Button {
+            onShowAllStations()
+        } label: {
+            HStack(spacing: 8) {
+                Image(
+                    systemName:
+                        "dot.radiowaves.left.and.right"
+                )
+                .font(
+                    .system(
+                        size: 12,
+                        weight: .semibold
+                    )
+                )
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
 
-                    HStack(
-                        spacing: 4
-                    ) {
-
-                        Text("All Stations")
-
-                        Image(
-                            systemName: "chevron.right"
+                Text("All Stations")
+                    .font(
+                        .system(
+                            .subheadline,
+                            design: .rounded
                         )
-                        .foregroundStyle(.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
-
+                    )
 
                 Spacer()
 
-
-                SettingsLink {
-
-                    HStack(
-                        spacing: 4
-                    ) {
-
-                        Text("Settings")
-
-                        Image(
-                            systemName: "gearshape"
-                        )
-                    }
-                }
-                .buttonStyle(.plain)
+                Image(
+                    systemName: "chevron.right"
+                )
+                .font(
+                    .system(
+                        size: 9,
+                        weight: .bold
+                    )
+                )
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(
+                    cornerRadius: 11,
+                    style: .continuous
+                )
+                .fill(
+                    Color.white.opacity(0.045)
+                )
+            )
         }
-        .padding(12)
-        .frame(
-            width: 320
-        )
+        .buttonStyle(.plain)
+        .accessibilityHint("Show all stations")
+        .help("Show all stations")
     }
 
+    private var settingsButton: some View {
+        Button {
+            onOpenSettings()
+        } label: {
+            HStack(spacing: 8) {
+                Image(
+                    systemName: "gearshape"
+                )
+                .font(
+                    .system(
+                        size: 12,
+                        weight: .semibold
+                    )
+                )
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+                Text("Settings")
+                    .font(
+                        .system(
+                            .subheadline,
+                            design: .rounded
+                        )
+                    )
+
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(
+                    cornerRadius: 11,
+                    style: .continuous
+                )
+                .fill(
+                    Color.white.opacity(0.045)
+                )
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Open settings")
+        .help("Open settings")
+    }
 
     // MARK: - Station Row
 
     private func recentStationRow(
         _ station: RadioStation
     ) -> some View {
-
-        HStack(
-            spacing: 8
-        ) {
-
-            Button {
-
-                appState.playStation(
-                    station
-                )
-
-            } label: {
-
-                HStack(
-                    spacing: 8
-                ) {
-
-                    stationArtwork(
-                        station
-                    )
-
-
-                    VStack(
-                        alignment: .leading,
-                        spacing: 2
-                    ) {
-
-                        Text(
-                            station.name
-                        )
-                        .lineLimit(1)
-
-
-                        if let genre = station.genre {
-
-                            Text(
-                                genre
-                            )
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        }
-                    }
-
-
-                    if isCurrent(
-                        station
-                    ) {
-
-                        Image(
-                            systemName: "checkmark.circle.fill"
-                        )
-                        .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-
+        HStack(spacing: 9) {
+            stationButton(station)
 
             Spacer()
 
-
-            Button {
-
-                appState.stationManager.toggleFavorite(
-                    station
-                )
-
-            } label: {
-
-                Image(
-                    systemName:
-                        station.isFavorite
-                        ? "star.fill"
-                        : "star"
-                )
-            }
-            .buttonStyle(.plain)
+            favoriteButton(station)
         }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
     }
 
-
-    // MARK: - Artwork
-
-    private func stationArtwork(
+    private func stationButton(
         _ station: RadioStation
     ) -> some View {
+        let current = isCurrent(station)
 
-        Group {
+        return Button {
+            select(station)
+        } label: {
+            HStack(spacing: 9) {
+                Image(
+                    systemName:
+                        current
+                        ? "checkmark.circle.fill"
+                        : "clock"
+                )
+                .font(
+                    .system(
+                        size: 12,
+                        weight: .semibold
+                    )
+                )
+                .foregroundStyle(
+                    current
+                    ? .green
+                    : .secondary
+                )
+                .frame(width: 18)
+                .accessibilityHidden(true)
 
-            if let url = station.artworkURL {
-
-                AsyncImage(
-                    url: url
-                ) { image in
-
-                    image
-                        .resizable()
-                        .scaledToFill()
-
-                } placeholder: {
-
-                    stationPlaceholder
-                }
-
-            } else {
-
-                stationPlaceholder
+                Text(station.name)
+                    .font(
+                        .system(
+                            .subheadline,
+                            design: .rounded
+                        )
+                    )
+                    .lineLimit(1)
             }
         }
-        .frame(
-            width: 24,
-            height: 24
+        .buttonStyle(.plain)
+        .accessibilityLabel(station.name)
+        .accessibilityValue(
+            current
+                ? "Current station"
+                : ""
         )
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: 5
+        .accessibilityHint("Play station")
+        .help("Play \(station.name)")
+    }
+
+    private func favoriteButton(
+        _ station: RadioStation
+    ) -> some View {
+        let isFavorite = station.isFavorite
+
+        return Button {
+            appState.stationManager.toggleFavorite(
+                station
             )
+        } label: {
+            Image(
+                systemName:
+                    isFavorite
+                    ? "star.fill"
+                    : "star"
+            )
+            .font(
+                .system(
+                    size: 12,
+                    weight: .semibold
+                )
+            )
+            .foregroundStyle(
+                isFavorite
+                ? .yellow
+                : .secondary
+            )
+            .accessibilityHidden(true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            isFavorite
+                ? "Remove \(station.name) from favorites"
+                : "Add \(station.name) to favorites"
+        )
+        .help(
+            isFavorite
+            ? "Remove from favorites"
+            : "Add to favorites"
         )
     }
 
+    // MARK: - Actions
 
-    private var stationPlaceholder: some View {
-
-        Image(
-            systemName: "radio"
-        )
-        .frame(
-            width: 24,
-            height: 24
-        )
-        .background(
-            Color.secondary.opacity(0.12)
-        )
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: 5
-            )
+    private func select(
+        _ station: RadioStation
+    ) {
+        appState.stationManager.select(station)
+        appState.player.play(
+            station: station
         )
     }
-
-
-    // MARK: - Helpers
 
     private func isCurrent(
         _ station: RadioStation
     ) -> Bool {
-
         appState.player.currentStation?.id == station.id
+    }
+
+    // MARK: - Section Header
+
+    private func sectionHeader(
+        _ title: String
+    ) -> some View {
+        Text(title.uppercased())
+            .font(
+                .system(
+                    size: 11,
+                    weight: .bold,
+                    design: .rounded
+                )
+            )
+            .tracking(0.8)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 3)
+            .accessibilityAddTraits(.isHeader)
     }
 }

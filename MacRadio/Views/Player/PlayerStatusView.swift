@@ -6,198 +6,331 @@
 import SwiftUI
 import AppKit
 
-
 struct PlayerStatusView: View {
+
+    @EnvironmentObject private var appState: AppState
 
     @ObservedObject var player: RadioPlayer
     @ObservedObject var artworkService: ArtworkService
 
-
     var body: some View {
+        switch appState.settings.playerLayout {
+        case .classic:
+            classicLayout
 
-        VStack(spacing: 10) {
-
-            artworkView
-
-            trackInfo
+        case .compact:
+            compactLayout
         }
     }
 
+    // MARK: - Classic
 
-    // MARK: - Artwork
-
-    private var artworkView: some View {
-
-        Group {
-
-            if let image = artworkService.image {
-
-                Image(
-                    nsImage: image
-                )
-                .resizable()
-                .scaledToFill()
-
-            } else {
-
-                Image(
-                    systemName: "music.note"
-                )
-                .font(
-                    .system(size: 42)
-                )
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: .infinity
-                )
-            }
-        }
-        .frame(
-            width: 180,
-            height: 180
-        )
-        .background(
-            Color.secondary.opacity(0.12)
-        )
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: 12
+    private var classicLayout: some View {
+        VStack(spacing: 12) {
+            artworkView(
+                width: 176,
+                height: 176
             )
-        )
+
+            classicTrackInfo
+
+            PlayerControlsView(
+                player: player,
+                settings: appState.settings,
+                layout: .classic,
+                statusColor: playerStatusColor,
+                previousStation: previousStation,
+                nextStation: nextStation
+            )
+        }
     }
 
+    // MARK: - Compact
 
-    // MARK: - Track Info
-
-    private var trackInfo: some View {
-
-        VStack(spacing: 3) {
-
-            switch player.state {
-
-            case .connecting:
-
-                statusText(
-                    "Connecting…"
+    private var compactLayout: some View {
+        VStack(spacing: 10) {
+            HStack(
+                alignment: .center,
+                spacing: 12
+            ) {
+                artworkView(
+                    width: 88,
+                    height: 88
                 )
 
-            case .buffering:
-
-                statusText(
-                    "Buffering…"
-                )
-
-            case .reconnecting:
-
-                statusText(
-                    "Reconnecting…"
-                )
-
-            case .failed:
-
-                statusText(
-                    "Playback error"
-                )
-
-            case .playing,
-                 .paused:
-
-                trackDetails
-
-            case .stopped:
-
-                statusText(
-                    "No station selected"
-                )
+                compactTrackInfo
             }
+
+            PlayerControlsView(
+                player: player,
+                settings: appState.settings,
+                layout: .compact,
+                statusColor: playerStatusColor,
+                previousStation: previousStation,
+                nextStation: nextStation
+            )
         }
         .frame(
             maxWidth: .infinity
         )
-        .frame(
-            height: 52
-        )
     }
 
+    // MARK: - Artwork
 
-    // MARK: - Track Details
-
-    private var trackDetails: some View {
-
-        VStack(spacing: 3) {
-
-            Text(
-                player.currentArtist.isEmpty
-                ? "Unknown Artist"
-                : player.currentArtist
+    private func artworkView(
+        width: CGFloat,
+        height: CGFloat
+    ) -> some View {
+        Group {
+            if let image = artworkService.image {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "music.note")
+                    .font(
+                        .system(
+                            size:
+                                width >= 120
+                                ? 42
+                                : 24
+                        )
+                    )
+                    .foregroundStyle(.secondary)
+                    .frame(
+                        maxWidth: .infinity,
+                        maxHeight: .infinity
+                    )
+            }
+        }
+        .frame(
+            width: width,
+            height: height
+        )
+        .background(
+            Color.white.opacity(0.06)
+        )
+        .clipShape(
+            RoundedRectangle(
+                cornerRadius:
+                    width >= 120
+                    ? 14
+                    : 10,
+                style: .continuous
             )
-            .font(
-                .headline
+        )
+        .overlay {
+            RoundedRectangle(
+                cornerRadius:
+                    width >= 120
+                    ? 14
+                    : 10,
+                style: .continuous
             )
-            .lineLimit(
-                1
+            .stroke(
+                Color.white.opacity(0.08),
+                lineWidth: 1
             )
-            .truncationMode(
-                .tail
-            )
+        }
+        .artworkPulse(
+            isActive:
+                player.state == .playing
+        )
+        .accessibilityHidden(true)
+    }
 
+    // MARK: - Track Info
+
+    private var classicTrackInfo: some View {
+        VStack(spacing: 4) {
             Text(
                 player.currentTitle.isEmpty
-                ? "Unknown Track"
+                ? stateTitle
                 : player.currentTitle
             )
             .font(
-                .subheadline
+                .system(
+                    .headline,
+                    design: .rounded
+                )
+                .weight(.semibold)
             )
-            .foregroundStyle(
-                .secondary
-            )
-            .lineLimit(
-                1
-            )
-            .truncationMode(
-                .tail
-            )
+            .lineLimit(1)
+            .truncationMode(.tail)
 
             Text(
-                currentStationName
+                player.currentArtist.isEmpty
+                ? " "
+                : player.currentArtist
+            )
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+            Text(
+                player.currentStation?.name
+                ?? " "
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background {
+                Capsule()
+                    .fill(
+                        Color.white.opacity(0.06)
+                    )
+            }
+        }
+        .frame(
+            maxWidth: .infinity,
+            minHeight: 48,
+            alignment: .top
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(trackAccessibilityLabel)
+    }
+
+    private var trackAccessibilityLabel: String {
+        var parts: [String] = [
+            player.currentTitle.isEmpty
+                ? stateTitle
+                : player.currentTitle
+        ]
+
+        if !player.currentArtist.isEmpty {
+            parts.append(player.currentArtist)
+        }
+
+        if let stationName = player.currentStation?.name {
+            parts.append(stationName)
+        }
+
+        return parts.joined(separator: ", ")
+    }
+
+    private var compactTrackInfo: some View {
+        VStack(
+            alignment: .leading,
+            spacing: 4
+        ) {
+            Text(
+                player.currentTitle.isEmpty
+                ? stateTitle
+                : player.currentTitle
             )
             .font(
-                .caption
+                .system(
+                    .subheadline,
+                    design: .rounded
+                )
+                .weight(.semibold)
             )
-            .foregroundStyle(
-                .secondary
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+            Text(
+                player.currentArtist.isEmpty
+                ? " "
+                : player.currentArtist
             )
-            .lineLimit(
-                1
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+            Text(
+                player.currentStation?.name
+                ?? " "
             )
-            .truncationMode(
-                .tail
-            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+        }
+        .frame(
+            maxWidth: .infinity,
+            minHeight: 48,
+            alignment: .topLeading
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(trackAccessibilityLabel)
+    }
+
+    // MARK: - State
+
+    private var stateTitle: String {
+        switch player.state {
+        case .connecting:
+            return "Connecting…"
+
+        case .buffering:
+            return "Buffering…"
+
+        case .reconnecting:
+            return "Reconnecting…"
+
+        case .failed:
+            return "Playback error"
+
+        case .stopped:
+            return "No station selected"
+
+        case .playing,
+             .paused:
+            return "Unknown Track"
         }
     }
 
+    private var playerStatusColor: Color {
+        switch player.state {
+        case .playing:
+            return .green
 
-    // MARK: - Status
+        case .connecting:
+            return .blue
 
-    private func statusText(
-        _ text: String
-    ) -> some View {
+        case .buffering:
+            return .yellow
 
-        Text(
-            text
-        )
-        .font(
-            .headline
+        case .reconnecting:
+            return .orange
+
+        case .failed:
+            return .red
+
+        case .paused,
+             .stopped:
+            return .secondary
+        }
+    }
+
+    // MARK: - Station Navigation
+
+    private func nextStation() {
+        guard let station =
+            appState.stationManager.nextStation()
+        else {
+            return
+        }
+
+        appState.player.play(
+            station: station
         )
     }
 
+    private func previousStation() {
+        guard let station =
+            appState.stationManager.previousStation()
+        else {
+            return
+        }
 
-    // MARK: - Current Station
-
-    private var currentStationName: String {
-
-        player.currentStation?.name
-        ?? "No station selected"
+        appState.player.play(
+            station: station
+        )
     }
 }

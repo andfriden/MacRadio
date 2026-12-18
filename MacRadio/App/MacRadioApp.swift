@@ -3,24 +3,19 @@
 //  MacRadio
 //
 
-import SwiftUI
-
+import AppKit
 
 @main
-struct MacRadioApp: App {
+@MainActor
+enum MacRadioApplication {
 
-    @NSApplicationDelegateAdaptor(AppDelegate.self)
-    private var appDelegate
+    private static let appDelegate = AppDelegate()
 
+    static func main() {
+        let application = NSApplication.shared
 
-    var body: some Scene {
-
-        Settings {
-
-            SettingsView()
-                .environmentObject(
-                    appDelegate.appState
-                )
-        }
+        application.setActivationPolicy(.accessory)
+        application.delegate = appDelegate
+        application.run()
     }
 }

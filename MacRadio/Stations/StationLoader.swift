@@ -1,332 +1,171 @@
-//
-//  StationLoader.swift
-//  MacRadio
-//
-
 import Foundation
 
+enum StationLoaderError: LocalizedError {
+    case missingResource
+    case unreadable(Error)
+    case invalidFormat(Error)
 
-final class StationLoader {
+    var errorDescription: String? {
+        switch self {
+        case .missingResource:
+            return "The bundled station list is missing."
 
-    private let fileManager = FileManager.default
+        case .unreadable:
+            return "The bundled station list could not be read."
 
-    private let applicationSupportDirectoryName = "MacRadio"
-    private let stationsFileName = "stations.json"
-
-
-    // MARK: - Public
-
-    func load() -> [RadioStation] {
-
-        let url = userStationsURL
-
-        if fileManager.fileExists(
-            atPath: url.path
-        ) {
-            let stations =
-                loadUserStations(
-                    from: url
-                )
-
-            if !stations.isEmpty {
-                return stations
-            }
-
-            // File exists but could not be parsed (corrupted or empty):
-            // fall back to defaults so the user is never stuck with zero stations.
-            return createUserStationsFromDefaults()
+        case .invalidFormat:
+            return "The bundled station list has an invalid format."
         }
-
-        return createUserStationsFromDefaults()
-    }
-
-
-    func addUserStation(
-        _ station: UserStation
-    ) throws {
-
-        var stations = try loadUserStationsForEditing(
-            from: userStationsURL
-        )
-
-        stations.append(
-            station
-        )
-
-        try saveUserStations(
-            stations
-        )
-    }
-
-
-    func resetToDefaults() -> [RadioStation] {
-
-        guard let defaultStations = loadBundledStations() else {
-            return []
-        }
-
-        let userStations =
-            makeUserStations(
-                from: defaultStations
-            )
-
-        do {
-
-            try saveUserStations(
-                userStations
-            )
-
-            return makeRadioStations(
-                from: userStations
-            )
-
-        } catch {
-
-            return defaultStations
-        }
-    }
-
-    
-    // MARK: - User Stations
-
-    private func loadUserStations(
-        from url: URL
-    ) -> [RadioStation] {
-
-        do {
-
-            let stations =
-                try loadUserStationsForEditing(
-                    from: url
-                )
-
-            return makeRadioStations(
-                from: stations
-            )
-
-        } catch {
-
-            return []
-        }
-    }
-
-
-    private func loadUserStationsForEditing(
-        from url: URL
-    ) throws -> [UserStation] {
-
-        guard fileManager.fileExists(
-            atPath: url.path
-        ) else {
-            return []
-        }
-
-        let data =
-            try Data(
-                contentsOf: url
-            )
-
-        let decodedStations =
-            try JSONDecoder().decode(
-                [UserStation].self,
-                from: data
-            )
-
-        var normalizedStations: [UserStation] = []
-
-        normalizedStations.reserveCapacity(
-            decodedStations.count
-        )
-
-        var didChangeFile = false
-
-        for station in decodedStations {
-
-            if station.id != nil {
-
-                normalizedStations.append(
-                    station
-                )
-
-            } else {
-
-                normalizedStations.append(
-                    UserStation(
-                        id: UUID(),
-                        name: station.name,
-                        genre: station.genre,
-                        streamURL: station.streamURL,
-                        artworkURL: station.artworkURL,
-                        country: station.country,
-                        tags: station.tags
-                    )
-                )
-
-                didChangeFile = true
-            }
-        }
-
-        if didChangeFile {
-
-            try saveUserStations(
-                normalizedStations
-            )
-        }
-
-        return normalizedStations
-    }
-
-
-    private func saveUserStations(
-        _ stations: [UserStation]
-    ) throws {
-
-        let data =
-            try JSONEncoder.prettyPrinted.encode(
-                stations
-            )
-
-        try fileManager.createDirectory(
-            at: applicationSupportURL,
-            withIntermediateDirectories: true
-        )
-
-        try data.write(
-            to: userStationsURL,
-            options: .atomic
-        )
-    }
-
-
-    // MARK: - Defaults
-
-    private func createUserStationsFromDefaults()
-        -> [RadioStation]
-    {
-
-        guard let bundledStations = loadBundledStations() else {
-            return []
-        }
-
-        let userStations =
-            makeUserStations(
-                from: bundledStations
-            )
-
-        do {
-
-            try saveUserStations(
-                userStations
-            )
-
-        } catch {
-        }
-
-        return makeRadioStations(
-            from: userStations
-        )
-    }
-
-
-    private func loadBundledStations()
-        -> [RadioStation]?
-    {
-
-        guard let url = Bundle.main.url(
-            forResource: "stations",
-            withExtension: "json"
-        ) else {
-
-            return nil
-        }
-
-        do {
-
-            let data =
-                try Data(
-                    contentsOf: url
-                )
-
-            return try JSONDecoder().decode(
-                [RadioStation].self,
-                from: data
-            )
-
-        } catch {
-
-            return nil
-        }
-    }
-
-
-    // MARK: - Model Conversion
-
-    private func makeUserStations(
-        from stations: [RadioStation]
-    ) -> [UserStation] {
-
-        stations.map {
-            UserStation(
-                id: $0.id,
-                name: $0.name,
-                genre: $0.genre,
-                streamURL: $0.streamURL,
-                artworkURL: $0.artworkURL,
-                country: $0.country,
-                tags: $0.tags
-            )
-        }
-    }
-
-
-    private func makeRadioStations(
-        from stations: [UserStation]
-    ) -> [RadioStation] {
-
-        stations.map {
-            $0.makeRadioStation()
-        }
-    }
-
-
-    // MARK: - Paths
-
-    private var applicationSupportURL: URL {
-
-        fileManager.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        )[0]
-        .appendingPathComponent(
-            applicationSupportDirectoryName,
-            isDirectory: true
-        )
-    }
-
-
-    private var userStationsURL: URL {
-
-        applicationSupportURL
-            .appendingPathComponent(
-                stationsFileName
-            )
     }
 }
 
+struct StationLoadResult {
+    let stations: [RadioStation]
+    let skippedCount: Int
+    let error: StationLoaderError?
+}
 
-// MARK: - JSON Encoder
+enum StationValidator {
 
-private extension JSONEncoder {
+    static func isPlayable(
+        _ url: URL
+    ) -> Bool {
+        guard let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = url.host,
+              !host.isEmpty else {
+            return false
+        }
 
-    static var prettyPrinted: JSONEncoder {
+        return true
+    }
 
-        let encoder = JSONEncoder()
+    static func sanitized(
+        _ stations: [RadioStation]
+    ) -> (
+        stations: [RadioStation],
+        skippedCount: Int
+    ) {
+        var result: [RadioStation] = []
+        var seenIDs = Set<UUID>()
+        var seenURLs = Set<String>()
 
-        encoder.outputFormatting = [
-            .prettyPrinted,
-            .sortedKeys
-        ]
+        for station in stations {
+            let trimmedName = station.name
+                .trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                )
 
-        return encoder
+            guard !trimmedName.isEmpty,
+                  isPlayable(station.streamURL),
+                  seenIDs.insert(station.id).inserted,
+                  seenURLs.insert(
+                      station.streamURL.absoluteString
+                  ).inserted else {
+                continue
+            }
+
+            result.append(station)
+        }
+
+        return (
+            stations: result,
+            skippedCount: stations.count - result.count
+        )
+    }
+}
+
+struct LossyStation: Decodable {
+
+    let station: RadioStation?
+
+    init(
+        from decoder: Decoder
+    ) throws {
+        let container = try decoder.singleValueContainer()
+
+        station = try? container.decode(
+            RadioStation.self
+        )
+    }
+}
+
+final class StationLoader {
+
+    private let bundle: Bundle
+    private let resourceName: String
+
+    init(
+        bundle: Bundle = .main,
+        resourceName: String = "stations"
+    ) {
+        self.bundle = bundle
+        self.resourceName = resourceName
+    }
+
+    func load() -> StationLoadResult {
+        guard let url = bundle.url(
+            forResource: resourceName,
+            withExtension: "json"
+        ) else {
+            return StationLoadResult(
+                stations: [],
+                skippedCount: 0,
+                error: .missingResource
+            )
+        }
+
+        return load(
+            from: url
+        )
+    }
+
+    func load(
+        from url: URL
+    ) -> StationLoadResult {
+        let data: Data
+
+        do {
+            data = try Data(
+                contentsOf: url,
+                options: .mappedIfSafe
+            )
+        } catch {
+            return StationLoadResult(
+                stations: [],
+                skippedCount: 0,
+                error: .unreadable(error)
+            )
+        }
+
+        do {
+            let entries = try JSONDecoder().decode(
+                [LossyStation].self,
+                from: data
+            )
+
+            let decodedStations = entries.compactMap(
+                \.station
+            )
+            let invalidEntries =
+                entries.count - decodedStations.count
+
+            let sanitized = StationValidator.sanitized(
+                decodedStations
+            )
+
+            return StationLoadResult(
+                stations: sanitized.stations,
+                skippedCount:
+                    invalidEntries + sanitized.skippedCount,
+                error: nil
+            )
+        } catch {
+            return StationLoadResult(
+                stations: [],
+                skippedCount: 0,
+                error: .invalidFormat(error)
+            )
+        }
     }
 }

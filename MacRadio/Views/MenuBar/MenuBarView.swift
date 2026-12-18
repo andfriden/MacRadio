@@ -4,225 +4,287 @@
 //
 
 import SwiftUI
-
+import AppKit
 
 struct MenuBarView: View {
 
-    @EnvironmentObject var appState: AppState
+    private enum OverlayPage: Equatable {
+        case allStations
+        case settings
+    }
 
+    @EnvironmentObject private var appState: AppState
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
+    @State private var overlay: OverlayPage?
 
     var body: some View {
+        mainContent
+            .opacity(overlay == nil ? 1 : 0)
+            .allowsHitTesting(overlay == nil)
+            .accessibilityHidden(overlay != nil)
+            .overlay(alignment: .topTrailing) {
+                overlayContent
+            }
+            .clipped()
+            .frame(
+                width: 320
+            )
+            .background(
+                .ultraThinMaterial
+            )
+            .animation(
+                reduceMotion
+                    ? nil
+                    : .easeInOut(duration: 0.22),
+                value: overlay
+            )
+    }
 
-        VStack(spacing: 12) {
+    // MARK: - Main Content
 
-            Divider()
+    private var mainContent: some View {
+        VStack(spacing: 0) {
+            header
 
             PlayerStatusView(
                 player: appState.player,
                 artworkService: appState.artworkService
             )
+            .padding(.top, 12)
 
             Divider()
-
-            playbackControls
-
-            Divider()
-
-            volumeControls
+                .opacity(0.35)
+                .padding(.vertical, 14)
 
             MenuBarFavoritesView()
 
-            Divider()
+            MenuBarStationListView(
+                onShowAllStations: {
+                    overlay = .allStations
+                },
+                onOpenSettings: {
+                    overlay = .settings
+                }
+            )
+            .padding(.top, 12)
 
-            MenuBarStationListView()
-
             Divider()
+                .opacity(0.35)
+                .padding(.vertical, 14)
 
             quitButton
+                .padding(.bottom, 2)
         }
-        .padding(12)
-        .frame(width: 320)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .frame(
+            width: 320
+        )
     }
 
+    // MARK: - Overlay
 
-    // MARK: - Playback Controls
-
-
-    private var playbackControls: some View {
-        HStack(spacing: 26) {
-
-            Button {
-                previousStation()
-            } label: {
-                Image(systemName: "backward.fill")
-                    .frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                appState.player.toggle()
-            } label: {
-                Image(systemName: playPauseIcon)
-                    .frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-            .disabled(isPlayerBusy)
-
-            Button {
-                nextStation()
-            } label: {
-                Image(systemName: "forward.fill")
-                    .frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-        }
-        .font(.title3)
-    }
-
-
-    private var isPlayerBusy: Bool {
-
-        switch appState.player.state {
-
-        case .connecting,
-             .buffering,
-             .reconnecting:
-
-            return true
-
-
-        case .stopped,
-             .playing,
-             .paused,
-             .failed:
-
-            return false
-        }
-    }
-
-
-    // MARK: - Volume Controls
-
-
-    private var volumeControls: some View {
-
-        HStack(spacing: 10) {
-
-            Button {
-
-                appState.player.toggleMute()
-
-            } label: {
-
-                Image(
-                    systemName:
-                        appState.settings.isMuted
-                        ? "speaker.slash.fill"
-                        : "speaker.wave.2.fill"
+    @ViewBuilder
+    private var overlayContent: some View {
+        switch overlay {
+        case .allStations:
+            AllStationsView(
+                isPresented: Binding(
+                    get: {
+                        overlay == .allStations
+                    },
+                    set: { isPresented in
+                        if !isPresented {
+                            overlay = nil
+                        }
+                    }
                 )
-                .symbolRenderingMode(.hierarchical)
-            }
-            .buttonStyle(
-                .plain
-            )
-
-
-            Slider(
-                value: $appState.settings.volume,
-                in: 0...1
             )
             .frame(
-                width: 150
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .top
+            )
+            .transition(
+                reduceMotion
+                    ? .identity
+                    : .move(edge: .trailing)
             )
 
+        case .settings:
+            SettingsView {
+                overlay = nil
+            }
+            .environmentObject(appState)
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .top
+            )
+            .transition(
+                reduceMotion
+                    ? .identity
+                    : .move(edge: .trailing)
+            )
+
+        case nil:
+            EmptyView()
+        }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(spacing: 9) {
+            Image(
+                systemName:
+                    "dot.radiowaves.left.and.right"
+            )
+            .font(
+                .system(
+                    size: 15,
+                    weight: .semibold
+                )
+            )
+            .foregroundStyle(
+                playerStatusColor
+            )
+            .accessibilityHidden(true)
+
+            Text("MacRadio")
+                .font(
+                    .system(
+                        .headline,
+                        design: .rounded
+                    )
+                    .weight(.semibold)
+                )
+
+            Spacer()
+
+            statusBadge
+        }
+    }
+
+    private var statusBadge: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(
+                    playerStatusColor
+                )
+                .frame(
+                    width: 6,
+                    height: 6
+                )
+                .accessibilityHidden(true)
 
             Text(
-                "\(Int(appState.settings.volume * 100))%"
+                playerStatusTitle
             )
-            .font(.caption)
-            .monospacedDigit()
-            .frame(
-                width: 35,
-                alignment: .trailing
+            .font(
+                .system(
+                    size: 10,
+                    weight: .bold,
+                    design: .rounded
+                )
             )
+            .tracking(0.5)
         }
+        .foregroundStyle(
+            playerStatusColor
+        )
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background {
+            Capsule()
+                .fill(
+                    playerStatusColor
+                        .opacity(0.12)
+                )
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Player status")
+        .accessibilityValue(playerStatusTitle)
     }
-
 
     // MARK: - Quit
 
-
     private var quitButton: some View {
-
         Button {
-
-            NSApplication.shared.terminate(nil)
-
+            NSApplication.shared
+                .terminate(nil)
         } label: {
-
             Label(
                 "Quit MacRadio",
-                systemImage: "xmark.circle"
+                systemImage:
+                    "xmark.circle"
             )
+            .font(.caption)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background {
+                RoundedRectangle(
+                    cornerRadius: 8,
+                    style: .continuous
+                )
+                .fill(
+                    Color.white.opacity(0.08)
+                )
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+    }
+
+    // MARK: - Status
+
+    private var playerStatusTitle: String {
+        switch appState.player.state {
+        case .playing:
+            return "ON AIR"
+
+        case .connecting:
+            return "CONNECTING"
+
+        case .buffering:
+            return "BUFFERING"
+
+        case .reconnecting:
+            return "RECONNECTING"
+
+        case .failed:
+            return "OFFLINE"
+
+        case .paused:
+            return "PAUSED"
+
+        case .stopped:
+            return "READY"
         }
     }
 
-
-    // MARK: - Play / Pause Icon
-
-
-    private var playPauseIcon: String {
-
+    private var playerStatusColor: Color {
         switch appState.player.state {
-
         case .playing:
+            return .green
 
-            return "pause.fill"
+        case .connecting:
+            return .blue
 
-
-        case .connecting,
-             .buffering:
-
-            return "hourglass"
-
+        case .buffering:
+            return .yellow
 
         case .reconnecting:
-
-            return "arrow.clockwise"
-
+            return .orange
 
         case .failed:
-
-            return "exclamationmark.triangle"
-
+            return .red
 
         case .paused,
              .stopped:
-
-            return "play.fill"
+            return .secondary
         }
-    }
-
-
-    // MARK: - Stations
-
-
-    private func nextStation() {
-
-        AppState.changeStation(
-            offset: 1,
-            player: appState.player,
-            stationManager: appState.stationManager
-        )
-    }
-
-
-    private func previousStation() {
-
-        AppState.changeStation(
-            offset: -1,
-            player: appState.player,
-            stationManager: appState.stationManager
-        )
     }
 }

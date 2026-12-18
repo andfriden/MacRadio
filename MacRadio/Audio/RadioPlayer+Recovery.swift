@@ -7,7 +7,6 @@ import Foundation
 import AVFoundation
 import Combine
 
-
 extension RadioPlayer {
 
     // MARK: - AVPlayer Observation
@@ -16,7 +15,6 @@ extension RadioPlayer {
         player: AVPlayer,
         item: AVPlayerItem
     ) {
-
         playerCancellables.removeAll()
 
         item.publisher(
@@ -24,9 +22,16 @@ extension RadioPlayer {
             options: [.initial, .new]
         )
         .receive(on: DispatchQueue.main)
-        .sink { [weak self] status in
+        .sink { [weak self, weak player, weak item] status in
+            guard let self,
+                  let player,
+                  let item,
+                  self.player === player,
+                  self.playerItem === item else {
+                return
+            }
 
-            self?.handleItemStatus(
+            self.handleItemStatus(
                 status
             )
         }
@@ -39,9 +44,16 @@ extension RadioPlayer {
             options: [.initial, .new]
         )
         .receive(on: DispatchQueue.main)
-        .sink { [weak self] status in
+        .sink { [weak self, weak player, weak item] status in
+            guard let self,
+                  let player,
+                  let item,
+                  self.player === player,
+                  self.playerItem === item else {
+                return
+            }
 
-            self?.handleTimeControlStatus(
+            self.handleTimeControlStatus(
                 status
             )
         }
@@ -50,21 +62,18 @@ extension RadioPlayer {
         )
     }
 
-
     func handleItemStatus(
         _ status: AVPlayerItem.Status
     ) {
-
         switch status {
-
         case .unknown:
-
-            if state != .paused {
+            if state != .paused,
+               state != .failed,
+               state != .reconnecting {
                 state = .connecting
             }
 
         case .readyToPlay:
-
             if player?.timeControlStatus ==
                 .waitingToPlayAtSpecifiedRate
             {
@@ -72,244 +81,176 @@ extension RadioPlayer {
             }
 
         case .failed:
-
             handlePlaybackFailure()
 
         @unknown default:
-
             handlePlaybackFailure()
         }
     }
-
 
     func handleTimeControlStatus(
         _ status: AVPlayer.TimeControlStatus
     ) {
-
         switch status {
-
         case .paused:
-
             guard state != .failed,
-                  state != .reconnecting
-            else {
+                  state != .reconnecting else {
                 return
             }
 
             cancelStallDetection()
 
-            if player?.currentItem?.status ==
-                .readyToPlay
-            {
-                if state != .connecting {
-                    state = .paused
-                }
+            guard player?.currentItem?.status ==
+                    .readyToPlay else {
+                return
+            }
+
+            if state != .connecting {
+                state = .paused
             }
 
         case .waitingToPlayAtSpecifiedRate:
-
             guard state != .failed,
-                  state != .reconnecting
-            else {
+                  state != .reconnecting else {
                 return
             }
 
             state = .buffering
-
             beginStallDetection()
 
         case .playing:
-
-            guard player?.currentItem?.status ==
-                .readyToPlay
-            else {
+            guard state != .failed,
+                  state != .reconnecting,
+                  player?.currentItem?.status
+                    == .readyToPlay else {
                 return
             }
 
             cancelStallDetection()
-
             reconnectAttempts = 0
-
             state = .playing
 
         @unknown default:
-
             break
         }
     }
 
-
     // MARK: - Stall Detection
 
     func beginStallDetection() {
-
-        guard currentStation != nil else {
-            return
-        }
-
-        guard state == .buffering else {
+        guard currentStation != nil,
+              state == .buffering else {
             return
         }
 
         cancelStallDetection()
 
+        let timeout = stallTimeoutNanoseconds
+
         stallTask = Task { [weak self] in
-
             do {
-
                 try await Task.sleep(
-                    nanoseconds:
-                        self?.stallTimeoutNanoseconds
-                        ?? 3_000_000_000
+                    nanoseconds: timeout
                 )
-
             } catch {
-
                 return
             }
 
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled,
+                  let self,
+                  self.state == .buffering,
+                  self.currentStation != nil else {
                 return
             }
 
-            await MainActor.run {
+            self.stallTask = nil
 
-                guard let self else {
-                    return
-                }
-
-                guard self.state == .buffering else {
-                    return
-                }
-
-                guard self.currentStation != nil else {
-                    return
-                }
-
-                self.stallTask = nil
-
-                self.handlePlaybackFailure()
-            }
+            self.handlePlaybackFailure()
         }
     }
 
-
     func cancelStallDetection() {
-
         stallTask?.cancel()
         stallTask = nil
     }
 
-
     // MARK: - Reconnect
 
     func handlePlaybackFailure() {
-
         cancelStallDetection()
 
         guard currentStation != nil else {
-
+            teardownCurrentStream()
             state = .failed
-
             return
         }
 
-        guard reconnectAttempts <
-            maxReconnectAttempts
-        else {
-
-            reconnectTask = nil
-
+        guard reconnectAttempts < maxReconnectAttempts else {
+            teardownCurrentStream()
             state = .failed
-
-            metadataService.stop()
-
-            currentTrack = nil
 
             return
         }
 
         reconnectAttempts += 1
 
+        let reconnectDelay = reconnectDelayNanoseconds(
+            forAttempt: reconnectAttempts
+        )
+
         state = .reconnecting
 
         reconnectTask?.cancel()
 
-        reconnectTask =
-            Task { [weak self] in
-
-                do {
-
-                    try await Task.sleep(
-                        nanoseconds:
-                            self?.reconnectDelayNanoseconds
-                            ?? 2_000_000_000
-                    )
-
-                } catch {
-
-                    return
-                }
-
-                guard !Task.isCancelled else {
-                    return
-                }
-
-                await MainActor.run {
-
-                    guard let self else {
-                        return
-                    }
-
-                    guard self.state ==
-                            .reconnecting
-                    else {
-                        return
-                    }
-
-                    guard let station =
-                        self.currentStation
-                    else {
-                        return
-                    }
-
-                    self.reconnectTask = nil
-
-                    self.reconnect(
-                        station: station
-                    )
-                }
+        reconnectTask = Task { [weak self] in
+            do {
+                try await Task.sleep(
+                    nanoseconds:
+                        reconnectDelay
+                )
+            } catch {
+                return
             }
-    }
 
+            guard !Task.isCancelled,
+                  let self,
+                  self.state == .reconnecting,
+                  let station = self.currentStation else {
+                return
+            }
+
+            self.reconnectTask = nil
+
+            self.reconnect(
+                station: station
+            )
+        }
+    }
 
     func reconnect(
         station: RadioStation
     ) {
-
         guard state == .reconnecting else {
             return
         }
 
         teardownCurrentStream()
 
+        state = .connecting
+
         startStream(
             for: station
         )
     }
 
-
     func cancelReconnect() {
-
         reconnectTask?.cancel()
         reconnectTask = nil
     }
 
-
     // MARK: - Observer Cleanup
 
     func resetPlayerObservers() {
-
         playerCancellables.removeAll()
     }
 }

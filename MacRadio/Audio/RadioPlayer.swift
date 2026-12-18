@@ -7,17 +7,12 @@ import Foundation
 import Combine
 import AVFoundation
 
-
+@MainActor
 final class RadioPlayer: ObservableObject {
-
-    // MARK: - Published State
 
     @Published var state: PlayerState = .stopped
     @Published var currentStation: RadioStation?
     @Published var currentTrack: Track?
-
-
-    // MARK: - Current Metadata
 
     var currentArtist: String {
         currentTrack?.artist ?? ""
@@ -27,59 +22,62 @@ final class RadioPlayer: ObservableObject {
         currentTrack?.title ?? ""
     }
 
-
-    // MARK: - AVPlayer
-
     var player: AVPlayer?
     var playerItem: AVPlayerItem?
-
-
-    // MARK: - Services
 
     let settings: AppSettings
     let metadataService: MetadataService
 
-
-    // MARK: - Cancellables
-
-    var cancellables = Set<AnyCancellable>()
+    private var cancellables = Set<AnyCancellable>()
     var playerCancellables = Set<AnyCancellable>()
-
-
-    // MARK: - Recovery
 
     var reconnectTask: Task<Void, Never>?
     var stallTask: Task<Void, Never>?
 
     var reconnectAttempts = 0
+    var shouldResumeAfterSystemPause = false
+    var shouldRestartOnResume = false
 
     let maxReconnectAttempts = 3
+    let baseReconnectDelayNanoseconds: UInt64 = 2_000_000_000
+    let maxReconnectDelayNanoseconds: UInt64 = 16_000_000_000
+    let stallTimeoutNanoseconds: UInt64 = 3_000_000_000
 
-    let reconnectDelayNanoseconds: UInt64 =
-        2_000_000_000
+    func reconnectDelayNanoseconds(
+        forAttempt attempt: Int
+    ) -> UInt64 {
+        let exponent = UInt64(
+            min(
+                max(attempt - 1, 0),
+                3
+            )
+        )
 
-    let stallTimeoutNanoseconds: UInt64 =
-        3_000_000_000
+        let delay =
+            baseReconnectDelayNanoseconds << exponent
 
-
-    // MARK: - Init
+        return min(
+            delay,
+            maxReconnectDelayNanoseconds
+        )
+    }
 
     init(
         settings: AppSettings,
         artworkService: ArtworkService
     ) {
-
         self.settings = settings
-
-        self.metadataService =
-            MetadataService(
-                artworkService: artworkService
-            )
+        self.metadataService = MetadataService(
+            artworkService: artworkService
+        )
 
         metadataService.$currentTrack
             .receive(on: DispatchQueue.main)
-            .assign(
-                to: &$currentTrack
+            .sink { [weak self] track in
+                self?.currentTrack = track
+            }
+            .store(
+                in: &cancellables
             )
 
         settings.$volume
@@ -101,13 +99,16 @@ final class RadioPlayer: ObservableObject {
             )
     }
 
-
-    // MARK: - Deinit
-
     deinit {
-
         reconnectTask?.cancel()
         stallTask?.cancel()
+        player?.pause()
+
+        let metadataService = metadataService
+
+        Task { @MainActor in
+            metadataService.stop()
+        }
 
         playerCancellables.removeAll()
     }

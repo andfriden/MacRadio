@@ -6,10 +6,8 @@
 import Foundation
 import Combine
 
-
+@MainActor
 final class AppSettings: ObservableObject {
-
-    // MARK: - Keys
 
     private enum Key {
         static let lastStationID = "lastStationID"
@@ -18,15 +16,27 @@ final class AppSettings: ObservableObject {
         static let volume = "volume"
         static let isMuted = "isMuted"
         static let notificationsEnabled = "notificationsEnabled"
+        static let playerLayout = "playerLayout"
+        static let restoreLastStationOnLaunch = "restoreLastStationOnLaunch"
     }
 
+    private static let maxRecentStations = 3
 
-    // MARK: - Published Settings
+    private let defaults: UserDefaults
 
     @Published var lastStationID: String {
         didSet {
+            let trimmed = lastStationID
+                .trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                )
+
+            if trimmed != lastStationID {
+                lastStationID = trimmed
+            }
+
             save(
-                lastStationID,
+                trimmed,
                 forKey: Key.lastStationID
             )
         }
@@ -34,8 +44,17 @@ final class AppSettings: ObservableObject {
 
     @Published var recentStationIDs: [String] {
         didSet {
-            save(
+            let sanitized = Self.sanitizedIDs(
                 recentStationIDs,
+                limit: Self.maxRecentStations
+            )
+
+            if sanitized != recentStationIDs {
+                recentStationIDs = sanitized
+            }
+
+            save(
+                sanitized,
                 forKey: Key.recentStationIDs
             )
         }
@@ -43,8 +62,16 @@ final class AppSettings: ObservableObject {
 
     @Published var favoriteStationIDs: [String] {
         didSet {
+            let sanitized = Self.sanitizedIDs(
+                favoriteStationIDs
+            )
+
+            if sanitized != favoriteStationIDs {
+                favoriteStationIDs = sanitized
+            }
+
             save(
-                favoriteStationIDs,
+                sanitized,
                 forKey: Key.favoriteStationIDs
             )
         }
@@ -52,8 +79,14 @@ final class AppSettings: ObservableObject {
 
     @Published var volume: Double {
         didSet {
+            let clamped = Self.clampedVolume(volume)
+
+            if clamped != volume {
+                volume = clamped
+            }
+
             save(
-                volume,
+                clamped,
                 forKey: Key.volume
             )
         }
@@ -77,65 +110,141 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    @Published var playerLayout: PlayerLayout {
+        didSet {
+            save(
+                playerLayout.rawValue,
+                forKey: Key.playerLayout
+            )
+        }
+    }
 
-    // MARK: - Init
+    @Published var restoreLastStationOnLaunch: Bool {
+        didSet {
+            save(
+                restoreLastStationOnLaunch,
+                forKey: Key.restoreLastStationOnLaunch
+            )
+        }
+    }
 
     init(
         defaults: UserDefaults = .standard
     ) {
-
         self.defaults = defaults
 
-        lastStationID =
+        lastStationID = (
             defaults.string(
                 forKey: Key.lastStationID
-            )
-            ?? ""
+            ) ?? ""
+        )
+        .trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
 
-        recentStationIDs =
+        recentStationIDs = Self.sanitizedIDs(
             defaults.stringArray(
                 forKey: Key.recentStationIDs
-            )
-            ?? []
+            ) ?? [],
+            limit: Self.maxRecentStations
+        )
 
-        favoriteStationIDs =
+        favoriteStationIDs = Self.sanitizedIDs(
             defaults.stringArray(
                 forKey: Key.favoriteStationIDs
-            )
-            ?? []
+            ) ?? []
+        )
 
-        volume =
-            defaults.object(
-                forKey: Key.volume
-            ) as? Double
-            ?? 1.0
+        let storedVolume = defaults.object(
+            forKey: Key.volume
+        ) as? Double ?? 1.0
 
-        isMuted =
-            defaults.bool(
-                forKey: Key.isMuted
-            )
+        volume = Self.clampedVolume(storedVolume)
 
-        notificationsEnabled =
-            defaults.object(
-                forKey: Key.notificationsEnabled
-            ) == nil
-            ? true
-            : defaults.bool(
-                forKey: Key.notificationsEnabled
-            )
+        isMuted = defaults.bool(
+            forKey: Key.isMuted
+        )
+
+        notificationsEnabled = Self.storedBool(
+            defaults: defaults,
+            forKey: Key.notificationsEnabled,
+            defaultValue: true
+        )
+
+        playerLayout = PlayerLayout(
+            rawValue: defaults.string(
+                forKey: Key.playerLayout
+            ) ?? ""
+        ) ?? .classic
+
+        restoreLastStationOnLaunch = Self.storedBool(
+            defaults: defaults,
+            forKey: Key.restoreLastStationOnLaunch,
+            defaultValue: false
+        )
     }
 
+    private static func clampedVolume(
+        _ value: Double
+    ) -> Double {
+        guard !value.isNaN else {
+            return 1.0
+        }
 
-    // MARK: - Private
+        return min(
+            max(value, 0),
+            1
+        )
+    }
 
-    private let defaults: UserDefaults
+    private static func storedBool(
+        defaults: UserDefaults,
+        forKey key: String,
+        defaultValue: Bool
+    ) -> Bool {
+        guard defaults.object(
+            forKey: key
+        ) != nil else {
+            return defaultValue
+        }
 
+        return defaults.bool(
+            forKey: key
+        )
+    }
+
+    private static func sanitizedIDs(
+        _ ids: [String],
+        limit: Int? = nil
+    ) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+
+        for rawID in ids {
+            let id = rawID.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+
+            guard !id.isEmpty,
+                  seen.insert(id).inserted else {
+                continue
+            }
+
+            result.append(id)
+
+            if let limit,
+               result.count >= limit {
+                break
+            }
+        }
+
+        return result
+    }
 
     private func save<T>(
         _ value: T,
         forKey key: String
     ) {
-
         defaults.set(
             value,
             forKey: key
