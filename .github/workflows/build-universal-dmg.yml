@@ -5,11 +5,11 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Select Xcode
         run: |
@@ -24,6 +24,10 @@ jobs:
             -configuration Release \
             -archivePath build/MacRadio.xcarchive \
             -destination "generic/platform=macOS" \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             archive
 
       - name: Check Architectures
@@ -34,6 +38,7 @@ jobs:
         run: |
           mkdir dmg
           cp -R build/MacRadio.xcarchive/Products/Applications/MacRadio.app dmg/
+          ln -s /Applications dmg/Applications
 
           hdiutil create \
             -volname "MacRadio" \
@@ -46,3 +51,4 @@ jobs:
         with:
           name: MacRadio-Universal
           path: MacRadio-Universal.dmg
+          if-no-files-found: error
