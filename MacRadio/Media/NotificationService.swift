@@ -45,7 +45,9 @@ final class NotificationService: NSObject, ObservableObject {
 
         observePlayback()
         observeStation()
-        observeSettings()
+        settings.onNotificationsChange = { [weak self] enabled in
+            self?.handleNotificationsEnabledChange(enabled)
+        }
         observeApplicationActivation()
         updateAuthorization()
     }
@@ -149,26 +151,15 @@ final class NotificationService: NSObject, ObservableObject {
             )
     }
 
-    private func observeSettings() {
-        settings.$notificationsEnabled
-            .receive(
-                on: DispatchQueue.main
-            )
-            .sink { [weak self] enabled in
-                guard let self else {
-                    return
-                }
-
-                if enabled {
-                    self.updateAuthorization()
-                } else {
-                    self.lastTrackID = nil
-                    self.refreshAuthorizationStatus()
-                }
-            }
-            .store(
-                in: &cancellables
-            )
+    private func handleNotificationsEnabledChange(
+        _ enabled: Bool
+    ) {
+        if enabled {
+            updateAuthorization()
+        } else {
+            lastTrackID = nil
+            refreshAuthorizationStatus()
+        }
     }
 
     private func observeApplicationActivation() {

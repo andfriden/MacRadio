@@ -33,6 +33,7 @@
 		BA84C14730311C2A00F76186 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BA84C13130311C2A00F76186 /* Assets.xcassets */; };
 		BA84C14A30311D2400F76186 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA84C14930311D2400F76186 /* AppSettings.swift */; };
 		BA1A77E4304F100000000002 /* UIComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1A77E3304F100000000002 /* UIComponents.swift */; };
+		BA1A77E6304F100000000003 /* StreamTitleParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1A77E5304F100000000003 /* StreamTitleParser.swift */; };
 		BA84C14E3031465600F76186 /* PlayerStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA84C14D3031465600F76186 /* PlayerStatusView.swift */; };
 		BA89987E3033C2700030DE7B /* PlayerLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA89987D3033C2700030DE7B /* PlayerLayout.swift */; };
 		BA8998803033D28C0030DE7B /* ArtworkPulseModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA89987F3033D28C0030DE7B /* ArtworkPulseModifier.swift */; };
@@ -87,6 +88,7 @@
 		BA84C13330311C2A00F76186 /* MacRadioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadioApp.swift; sourceTree = "<group>"; };
 		BA84C14930311D2400F76186 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		BA1A77E3304F100000000002 /* UIComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIComponents.swift; sourceTree = "<group>"; };
+		BA1A77E5304F100000000003 /* StreamTitleParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamTitleParser.swift; sourceTree = "<group>"; };
 		BA84C14D3031465600F76186 /* PlayerStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerStatusView.swift; sourceTree = "<group>"; };
 		BA89987D3033C2700030DE7B /* PlayerLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerLayout.swift; sourceTree = "<group>"; };
 		BA89987F3033D28C0030DE7B /* ArtworkPulseModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkPulseModifier.swift; sourceTree = "<group>"; };
@@ -209,6 +211,7 @@
 			children = (
 				BA84C12030311C2A00F76186 /* MetadataService.swift */,
 				BA84C11A30311C2A00F76186 /* ICYMetadataReader.swift */,
+				BA1A77E5304F100000000003 /* StreamTitleParser.swift */,
 			);
 			path = Metadata;
 			sourceTree = "<group>";
@@ -424,6 +427,7 @@
 				BA70987F3033348100946EBA /* RadioPlayer+Recovery.swift in Sources */,
 				BA84C13A30311C2A00F76186 /* ICYMetadataReader.swift in Sources */,
 				BA1A77E4304F100000000002 /* UIComponents.swift in Sources */,
+				BA1A77E6304F100000000003 /* StreamTitleParser.swift in Sources */,
 				BA84C13D30311C2A00F76186 /* PlayerState.swift in Sources */,
 				BAEE4D143031E8660003242E /* MenuBarFavoritesView.swift in Sources */,
 				BA70988C3033484200946EBA /* MediaCommandService.swift in Sources */,

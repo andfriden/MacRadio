@@ -45,10 +45,6 @@ final class AppState: ObservableObject {
         )
 
         bindObjectChanges(
-            from: settings
-        )
-
-        bindObjectChanges(
             from: notificationService
         )
 

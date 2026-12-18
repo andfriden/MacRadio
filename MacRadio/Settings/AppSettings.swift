@@ -4,10 +4,11 @@
 //
 
 import Foundation
-import Combine
+import Observation
 
+@Observable
 @MainActor
-final class AppSettings: ObservableObject {
+final class AppSettings {
 
     private enum Key {
         static let lastStationID = "lastStationID"
@@ -22,9 +23,12 @@ final class AppSettings: ObservableObject {
 
     private static let maxRecentStations = 3
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 
-    @Published var lastStationID: String {
+    @ObservationIgnored var onVolumeChange: (() -> Void)?
+    @ObservationIgnored var onNotificationsChange: ((Bool) -> Void)?
+
+    var lastStationID: String {
         didSet {
             let trimmed = lastStationID
                 .trimmingCharacters(
@@ -42,7 +46,7 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    @Published var recentStationIDs: [String] {
+    var recentStationIDs: [String] {
         didSet {
             let sanitized = Self.sanitizedIDs(
                 recentStationIDs,
@@ -60,7 +64,7 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    @Published var favoriteStationIDs: [String] {
+    var favoriteStationIDs: [String] {
         didSet {
             let sanitized = Self.sanitizedIDs(
                 favoriteStationIDs
@@ -77,7 +81,7 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    @Published var volume: Double {
+    var volume: Double {
         didSet {
             let clamped = Self.clampedVolume(volume)
 
@@ -89,28 +93,34 @@ final class AppSettings: ObservableObject {
                 clamped,
                 forKey: Key.volume
             )
+
+            onVolumeChange?()
         }
     }
 
-    @Published var isMuted: Bool {
+    var isMuted: Bool {
         didSet {
             save(
                 isMuted,
                 forKey: Key.isMuted
             )
+
+            onVolumeChange?()
         }
     }
 
-    @Published var notificationsEnabled: Bool {
+    var notificationsEnabled: Bool {
         didSet {
             save(
                 notificationsEnabled,
                 forKey: Key.notificationsEnabled
             )
+
+            onNotificationsChange?(notificationsEnabled)
         }
     }
 
-    @Published var playerLayout: PlayerLayout {
+    var playerLayout: PlayerLayout {
         didSet {
             save(
                 playerLayout.rawValue,
@@ -119,7 +129,7 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    @Published var restoreLastStationOnLaunch: Bool {
+    var restoreLastStationOnLaunch: Bool {
         didSet {
             save(
                 restoreLastStationOnLaunch,

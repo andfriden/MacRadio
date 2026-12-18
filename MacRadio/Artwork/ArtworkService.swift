@@ -27,12 +27,52 @@ final class ArtworkService: ObservableObject {
         case notFound
     }
 
+    private struct LRUCache<Key: Hashable, Value> {
+        private var storage: [Key: Value] = [:]
+        private var order: [Key] = []
+        private let limit: Int
+
+        init(limit: Int) {
+            self.limit = limit
+        }
+
+        mutating func value(forKey key: Key) -> Value? {
+            guard let value = storage[key] else {
+                return nil
+            }
+
+            touch(key)
+            return value
+        }
+
+        mutating func insert(
+            _ value: Value,
+            forKey key: Key
+        ) {
+            storage[key] = value
+            touch(key)
+
+            while order.count > limit {
+                let oldestKey = order.removeFirst()
+                storage.removeValue(forKey: oldestKey)
+            }
+        }
+
+        private mutating func touch(_ key: Key) {
+            if let index = order.firstIndex(of: key) {
+                order.remove(at: index)
+            }
+
+            order.append(key)
+        }
+    }
+
     private let session: URLSession
     private let imageCache = NSCache<NSURL, NSImage>()
 
-    private var artworkCache: [String: ArtworkCacheEntry] = [:]
-    private var artworkCacheKeys: [String] = []
-    private let artworkCacheLimit = 200
+    private var artworkCache = LRUCache<String, ArtworkCacheEntry>(
+        limit: 200
+    )
 
     private var imageTask: URLSessionDataTask?
     private var loadID = UUID()
@@ -156,23 +196,6 @@ final class ArtworkService: ObservableObject {
         let task = session.dataTask(
             with: url
         ) { [weak self] data, response, error in
-            guard error == nil,
-                  Self.isSuccessfulResponse(response),
-                  let data else {
-                Task { @MainActor [weak self] in
-                    guard let self,
-                          self.loadID == currentLoadID else {
-                        return
-                    }
-
-                    self.imageTask = nil
-                }
-
-                return
-            }
-
-            let cost = data.count
-
             Task { @MainActor [weak self] in
                 guard let self,
                       self.loadID == currentLoadID else {
@@ -181,14 +204,17 @@ final class ArtworkService: ObservableObject {
 
                 self.imageTask = nil
 
-                guard let image = NSImage(data: data) else {
+                guard error == nil,
+                      Self.isSuccessfulResponse(response),
+                      let data,
+                      let image = NSImage(data: data) else {
                     return
                 }
 
                 self.imageCache.setObject(
                     image,
                     forKey: url as NSURL,
-                    cost: cost
+                    cost: data.count
                 )
 
                 self.image = image
@@ -332,44 +358,17 @@ final class ArtworkService: ObservableObject {
     private func cachedArtwork(
         forKey key: String
     ) -> ArtworkCacheEntry? {
-        guard let entry = artworkCache[key] else {
-            return nil
-        }
-
-        if let index = artworkCacheKeys.firstIndex(
-            of: key
-        ) {
-            artworkCacheKeys.remove(
-                at: index
-            )
-            artworkCacheKeys.append(key)
-        }
-
-        return entry
+        artworkCache.value(forKey: key)
     }
 
     private func storeArtworkCache(
         _ entry: ArtworkCacheEntry,
         forKey key: String
     ) {
-        artworkCache[key] = entry
-
-        if let index = artworkCacheKeys.firstIndex(
-            of: key
-        ) {
-            artworkCacheKeys.remove(
-                at: index
-            )
-        }
-
-        artworkCacheKeys.append(key)
-
-        while artworkCacheKeys.count > artworkCacheLimit {
-            let oldestKey = artworkCacheKeys.removeFirst()
-            artworkCache.removeValue(
-                forKey: oldestKey
-            )
-        }
+        artworkCache.insert(
+            entry,
+            forKey: key
+        )
     }
 
     // MARK: - Normalization

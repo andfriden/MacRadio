@@ -15,11 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private lazy var appState = AppState.shared
 
-    private var cancellable: AnyCancellable?
+    private var cancellables = Set<AnyCancellable>()
     private var popoverSizeObservation: NSKeyValueObservation?
-
-    private var workspaceObservers: [NSObjectProtocol] = []
-    private var distributedObservers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(
         _ notification: Notification
@@ -44,10 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(
         _ notification: Notification
     ) {
-        removeSystemObservers()
-
-        cancellable?.cancel()
-        cancellable = nil
+        cancellables.removeAll()
 
         popoverSizeObservation?.invalidate()
         popoverSizeObservation = nil
@@ -156,12 +150,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Player State
 
     private func observePlayerState() {
-        cancellable =
-            appState.player.$state
-                .receive(on: DispatchQueue.main)
-                .sink { [weak self] _ in
-                    self?.updateMenuBarIcon()
-                }
+        appState.player.$state
+            .sink { [weak self] _ in
+                self?.updateMenuBarIcon()
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - System Events
@@ -169,93 +162,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func observeSystemEvents() {
         let workspaceCenter =
             NSWorkspace.shared.notificationCenter
-
-        let willSleepObserver =
-            workspaceCenter.addObserver(
-                forName: NSWorkspace.willSleepNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.handleSystemPause()
-                }
-            }
-
-        let didWakeObserver =
-            workspaceCenter.addObserver(
-                forName: NSWorkspace.didWakeNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.handleSystemResume()
-                }
-            }
-
-        workspaceObservers = [
-            willSleepObserver,
-            didWakeObserver
-        ]
-
         let distributedCenter =
             DistributedNotificationCenter.default()
 
-        let screenLockedObserver =
-            distributedCenter.addObserver(
-                forName:
-                    Notification.Name(
-                        "com.apple.screenIsLocked"
-                    ),
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.handleSystemPause()
-                }
-            }
-
-        let screenUnlockedObserver =
-            distributedCenter.addObserver(
-                forName:
-                    Notification.Name(
-                        "com.apple.screenIsUnlocked"
-                    ),
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.handleSystemResume()
-                }
-            }
-
-        distributedObservers = [
-            screenLockedObserver,
-            screenUnlockedObserver
-        ]
-    }
-
-    private func removeSystemObservers() {
-        let workspaceCenter =
-            NSWorkspace.shared.notificationCenter
-
-        for observer in workspaceObservers {
-            workspaceCenter.removeObserver(
-                observer
+        workspaceCenter.publisher(
+            for: NSWorkspace.willSleepNotification
+        )
+        .merge(
+            with: distributedCenter.publisher(
+                for: Notification.Name(
+                    "com.apple.screenIsLocked"
+                )
             )
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in
+            self?.handleSystemPause()
         }
+        .store(in: &cancellables)
 
-        workspaceObservers.removeAll()
-
-        let distributedCenter =
-            DistributedNotificationCenter.default()
-
-        for observer in distributedObservers {
-            distributedCenter.removeObserver(
-                observer
+        workspaceCenter.publisher(
+            for: NSWorkspace.didWakeNotification
+        )
+        .merge(
+            with: distributedCenter.publisher(
+                for: Notification.Name(
+                    "com.apple.screenIsUnlocked"
+                )
             )
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in
+            self?.handleSystemResume()
         }
-
-        distributedObservers.removeAll()
+        .store(in: &cancellables)
     }
 
     private func handleSystemPause() {
@@ -296,50 +236,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        button.contentTintColor = nil
+        let templateImage =
+            image.copy() as? NSImage ?? image
 
-        guard let iconColor else {
-            let templateImage =
-                image.copy() as? NSImage ?? image
+        templateImage.isTemplate = true
 
-            templateImage.isTemplate = true
-            button.image = templateImage
-            button.imagePosition = .imageOnly
-
-            return
-        }
-
-        let coloredImage =
-            NSImage(
-                size: image.size
-            )
-
-        coloredImage.lockFocus()
-
-        iconColor.setFill()
-
-        let rect =
-            NSRect(
-                origin: .zero,
-                size: image.size
-            )
-
-        rect.fill(
-            using: .sourceOver
-        )
-
-        image.draw(
-            in: rect,
-            from: .zero,
-            operation: .destinationIn,
-            fraction: 1.0
-        )
-
-        coloredImage.unlockFocus()
-
-        coloredImage.isTemplate = false
-
-        button.image = coloredImage
+        button.image = templateImage
         button.imagePosition = .imageOnly
+        button.contentTintColor = iconColor
     }
+
 }

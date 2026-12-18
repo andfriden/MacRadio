@@ -749,25 +749,14 @@ final class ICYMetadataReader: NSObject, ObservableObject {
             value
         )
 
-        guard let separatorRange = cleanedValue.range(
-            of: " - "
+        guard let split = StreamTitleParser.splitArtistTitle(
+            from: cleanedValue
         ) else {
             return nil
         }
 
-        let artist = String(
-            cleanedValue[..<separatorRange.lowerBound]
-        )
-        .trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-
-        let titlePart = String(
-            cleanedValue[separatorRange.upperBound...]
-        )
-        .trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
+        let artist = split.artist
+        let titlePart = split.title
 
         guard !artist.isEmpty,
               !titlePart.isEmpty else {

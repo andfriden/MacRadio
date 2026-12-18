@@ -80,23 +80,9 @@ final class RadioPlayer: ObservableObject {
                 in: &cancellables
             )
 
-        settings.$volume
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.applyVolume()
-            }
-            .store(
-                in: &cancellables
-            )
-
-        settings.$isMuted
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.applyVolume()
-            }
-            .store(
-                in: &cancellables
-            )
+        settings.onVolumeChange = { [weak self] in
+            self?.applyVolume()
+        }
     }
 
     deinit {

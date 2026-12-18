@@ -8,7 +8,7 @@ import SwiftUI
 struct PlayerControlsView: View {
 
     @ObservedObject private var player: RadioPlayer
-    @ObservedObject private var settings: AppSettings
+    @Bindable private var settings: AppSettings
 
     private let layout: PlayerLayout
     private let statusColor: Color

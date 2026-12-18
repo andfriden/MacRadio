@@ -15,7 +15,6 @@ final class MetadataService: ObservableObject {
     private let artworkService: ArtworkService
 
     private var artworkTask: Task<Void, Never>?
-    private var artworkRequestID = UUID()
     private var metadataGeneration = 0
 
     init(
@@ -33,7 +32,6 @@ final class MetadataService: ObservableObject {
         url: URL
     ) {
         cancelArtworkTask()
-        invalidateArtworkRequest()
 
         metadataGeneration += 1
         let generation = metadataGeneration
@@ -76,7 +74,6 @@ final class MetadataService: ObservableObject {
         metadataReader.stop()
 
         cancelArtworkTask()
-        invalidateArtworkRequest()
 
         currentTrack = nil
         artworkService.load(from: nil)
@@ -111,9 +108,6 @@ final class MetadataService: ObservableObject {
 
         cancelArtworkTask()
 
-        let requestID = UUID()
-        artworkRequestID = requestID
-
         currentTrack = track
 
         let service = artworkService
@@ -124,8 +118,7 @@ final class MetadataService: ObservableObject {
             )
 
             guard !Task.isCancelled,
-                  let self,
-                  self.artworkRequestID == requestID else {
+                  let self else {
                 return
             }
 
@@ -149,7 +142,6 @@ final class MetadataService: ObservableObject {
         }
 
         cancelArtworkTask()
-        invalidateArtworkRequest()
 
         currentTrack = nil
         artworkService.load(
@@ -171,7 +163,7 @@ final class MetadataService: ObservableObject {
             return nil
         }
 
-        if let split = splitArtistTitle(
+        if let split = StreamTitleParser.splitArtistTitle(
             from: normalized
         ) {
             let artist = split.artist
@@ -200,47 +192,6 @@ final class MetadataService: ObservableObject {
             title: normalized,
             artworkURL: nil
         )
-    }
-
-    // MARK: - Artist / Title Splitting
-
-    /// Splits "Artist - Title", tolerating hyphens inside the artist name
-    /// (e.g. "Jean-Michel Jarre - Oxygène").
-    /// Prefers a dash surrounded by whitespace, then an unspaced en/em dash,
-    /// then a bare hyphen as a last resort.
-    private func splitArtistTitle(
-        from streamTitle: String
-    ) -> (artist: String, title: String)? {
-        let spacedSeparatorPattern = #"\s[-–—]\s"#
-        let bareDashPattern = #"[-–—]"#
-
-        let range: Range<String.Index>
-
-        if let match = streamTitle.range(
-            of: spacedSeparatorPattern,
-            options: .regularExpression
-        ) {
-            range = match
-        } else if let match = streamTitle.range(
-            of: bareDashPattern,
-            options: .regularExpression
-        ) {
-            range = match
-        } else {
-            return nil
-        }
-
-        let artist = streamTitle[..<range.lowerBound]
-            .trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-
-        let title = streamTitle[range.upperBound...]
-            .trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-
-        return (artist, title)
     }
 
     // MARK: - Validation
@@ -279,9 +230,5 @@ final class MetadataService: ObservableObject {
     private func cancelArtworkTask() {
         artworkTask?.cancel()
         artworkTask = nil
-    }
-
-    private func invalidateArtworkRequest() {
-        artworkRequestID = UUID()
     }
 }
