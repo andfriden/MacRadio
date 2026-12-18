@@ -2,6 +2,12 @@
 
 **A minimalist radio player for macOS that lives right in the Menu Bar.**
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/andfriden/MacRadio/releases/latest"><img src="https://img.shields.io/github/v/release/andfriden/MacRadio?label=latest%20release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platform-macOS-blue.svg" alt="Platform: macOS">
+</p>
+
 **🇬🇧 English** · [🇷🇺 Русский](#russian)
 
 **Latest release:** [MacRadio v1.1](https://github.com/andfriden/MacRadio/releases/tag/v1.1) · [Download DMG](https://github.com/andfriden/MacRadio/releases/download/v1.1/MacRadio-v1.1.dmg)
