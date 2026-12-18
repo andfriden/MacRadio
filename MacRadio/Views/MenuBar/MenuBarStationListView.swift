@@ -23,7 +23,7 @@ struct MenuBarStationListView: View {
             alignment: .leading,
             spacing: 8
         ) {
-            sectionHeader("Recent Stations")
+            SectionHeader("Recent Stations")
 
             if appState.stationManager.recentStations.isEmpty {
                 emptyState
@@ -43,25 +43,7 @@ struct MenuBarStationListView: View {
                 recentStationRow(station)
             }
         }
-        .background(
-            RoundedRectangle(
-                cornerRadius: 11,
-                style: .continuous
-            )
-            .fill(
-                Color.white.opacity(0.055)
-            )
-        )
-        .overlay {
-            RoundedRectangle(
-                cornerRadius: 11,
-                style: .continuous
-            )
-            .stroke(
-                Color.white.opacity(0.045),
-                lineWidth: 1
-            )
-        }
+        .cardBackground()
     }
 
     private var emptyState: some View {
@@ -82,80 +64,47 @@ struct MenuBarStationListView: View {
     }
 
     private var allStationsButton: some View {
-        Button {
-            onShowAllStations()
-        } label: {
-            HStack(spacing: 8) {
-                Image(
-                    systemName:
-                        "dot.radiowaves.left.and.right"
-                )
-                .font(
-                    .system(
-                        size: 12,
-                        weight: .semibold
-                    )
-                )
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-
-                Text("All Stations")
-                    .font(
-                        .system(
-                            .subheadline,
-                            design: .rounded
-                        )
-                    )
-
-                Spacer()
-
-                Image(
-                    systemName: "chevron.right"
-                )
-                .font(
-                    .system(
-                        size: 9,
-                        weight: .bold
-                    )
-                )
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .background(
-                RoundedRectangle(
-                    cornerRadius: 11,
-                    style: .continuous
-                )
-                .fill(
-                    Color.white.opacity(0.045)
-                )
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Show all stations")
-        .help("Show all stations")
+        navigationButton(
+            title: "All Stations",
+            systemImage: "dot.radiowaves.left.and.right",
+            showsChevron: true,
+            hint: "Show all stations",
+            action: onShowAllStations
+        )
     }
 
     private var settingsButton: some View {
+        navigationButton(
+            title: "Settings",
+            systemImage: "gearshape",
+            showsChevron: false,
+            hint: "Open settings",
+            action: onOpenSettings
+        )
+    }
+
+    private func navigationButton(
+        title: String,
+        systemImage: String,
+        showsChevron: Bool,
+        hint: String,
+        action: @escaping () -> Void
+    ) -> some View {
         Button {
-            onOpenSettings()
+            action()
         } label: {
             HStack(spacing: 8) {
-                Image(
-                    systemName: "gearshape"
-                )
-                .font(
-                    .system(
-                        size: 12,
-                        weight: .semibold
+                Image(systemName: systemImage)
+                    .font(
+                        .system(
+                            size: 12,
+                            weight: .semibold
+                        )
                     )
-                )
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
 
-                Text("Settings")
+                Text(title)
                     .font(
                         .system(
                             .subheadline,
@@ -164,6 +113,18 @@ struct MenuBarStationListView: View {
                     )
 
                 Spacer()
+
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(
+                            .system(
+                                size: 9,
+                                weight: .bold
+                            )
+                        )
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
@@ -178,8 +139,8 @@ struct MenuBarStationListView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Open settings")
-        .help("Open settings")
+        .accessibilityHint(hint)
+        .help(hint)
     }
 
     // MARK: - Station Row
@@ -192,7 +153,7 @@ struct MenuBarStationListView: View {
 
             Spacer()
 
-            favoriteButton(station)
+            FavoriteButton(station: station)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
@@ -248,57 +209,12 @@ struct MenuBarStationListView: View {
         .help("Play \(station.name)")
     }
 
-    private func favoriteButton(
-        _ station: RadioStation
-    ) -> some View {
-        let isFavorite = station.isFavorite
-
-        return Button {
-            appState.stationManager.toggleFavorite(
-                station
-            )
-        } label: {
-            Image(
-                systemName:
-                    isFavorite
-                    ? "star.fill"
-                    : "star"
-            )
-            .font(
-                .system(
-                    size: 12,
-                    weight: .semibold
-                )
-            )
-            .foregroundStyle(
-                isFavorite
-                ? .yellow
-                : .secondary
-            )
-            .accessibilityHidden(true)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            isFavorite
-                ? "Remove \(station.name) from favorites"
-                : "Add \(station.name) to favorites"
-        )
-        .help(
-            isFavorite
-            ? "Remove from favorites"
-            : "Add to favorites"
-        )
-    }
-
     // MARK: - Actions
 
     private func select(
         _ station: RadioStation
     ) {
-        appState.stationManager.select(station)
-        appState.player.play(
-            station: station
-        )
+        appState.play(station)
     }
 
     private func isCurrent(
@@ -307,22 +223,4 @@ struct MenuBarStationListView: View {
         appState.player.currentStation?.id == station.id
     }
 
-    // MARK: - Section Header
-
-    private func sectionHeader(
-        _ title: String
-    ) -> some View {
-        Text(title.uppercased())
-            .font(
-                .system(
-                    size: 11,
-                    weight: .bold,
-                    design: .rounded
-                )
-            )
-            .tracking(0.8)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 3)
-            .accessibilityAddTraits(.isHeader)
-    }
 }

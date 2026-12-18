@@ -14,7 +14,7 @@ struct MenuBarFavoritesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("Favorites")
+            SectionHeader("Favorites")
 
             if favoriteStations.isEmpty {
                 emptyState
@@ -32,23 +32,7 @@ struct MenuBarFavoritesView: View {
                 favoriteRow(station)
             }
         }
-        .background(
-            RoundedRectangle(
-                cornerRadius: 11,
-                style: .continuous
-            )
-            .fill(Color.white.opacity(0.055))
-        )
-        .overlay {
-            RoundedRectangle(
-                cornerRadius: 11,
-                style: .continuous
-            )
-            .stroke(
-                Color.white.opacity(0.045),
-                lineWidth: 1
-            )
-        }
+        .cardBackground()
     }
 
     private func favoriteRow(
@@ -122,26 +106,7 @@ struct MenuBarFavoritesView: View {
     private func select(
         _ station: RadioStation
     ) {
-        appState.stationManager.select(station)
-        appState.player.play(station: station)
+        appState.play(station)
     }
 
-    // MARK: - Section Header
-
-    private func sectionHeader(
-        _ title: String
-    ) -> some View {
-        Text(title.uppercased())
-            .font(
-                .system(
-                    size: 11,
-                    weight: .bold,
-                    design: .rounded
-                )
-            )
-            .tracking(0.8)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 3)
-            .accessibilityAddTraits(.isHeader)
-    }
 }

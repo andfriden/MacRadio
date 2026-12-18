@@ -61,25 +61,13 @@ final class StationStorage {
         }
 
         do {
-            let entries = try JSONDecoder().decode(
-                [LossyStation].self,
+            let decoded = try StationDecoder.decode(
                 from: data
             )
 
-            let decodedStations = entries.compactMap(
-                \.station
-            )
-            let invalidEntries =
-                entries.count - decodedStations.count
-
-            let sanitized = StationValidator.sanitized(
-                decodedStations
-            )
-
             return StationStorageLoadResult(
-                stations: sanitized.stations,
-                skippedCount:
-                    invalidEntries + sanitized.skippedCount,
+                stations: decoded.stations,
+                skippedCount: decoded.skippedCount,
                 error: nil
             )
         } catch {

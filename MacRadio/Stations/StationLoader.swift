@@ -90,6 +90,37 @@ struct LossyStation: Decodable {
     }
 }
 
+enum StationDecoder {
+
+    static func decode(
+        from data: Data
+    ) throws -> (
+        stations: [RadioStation],
+        skippedCount: Int
+    ) {
+        let entries = try JSONDecoder().decode(
+            [LossyStation].self,
+            from: data
+        )
+
+        let decodedStations = entries.compactMap(
+            \.station
+        )
+        let invalidEntries =
+            entries.count - decodedStations.count
+
+        let sanitized = StationValidator.sanitized(
+            decodedStations
+        )
+
+        return (
+            stations: sanitized.stations,
+            skippedCount:
+                invalidEntries + sanitized.skippedCount
+        )
+    }
+}
+
 final class StationLoader {
 
     private let bundle: Bundle
@@ -139,25 +170,13 @@ final class StationLoader {
         }
 
         do {
-            let entries = try JSONDecoder().decode(
-                [LossyStation].self,
+            let decoded = try StationDecoder.decode(
                 from: data
             )
 
-            let decodedStations = entries.compactMap(
-                \.station
-            )
-            let invalidEntries =
-                entries.count - decodedStations.count
-
-            let sanitized = StationValidator.sanitized(
-                decodedStations
-            )
-
             return StationLoadResult(
-                stations: sanitized.stations,
-                skippedCount:
-                    invalidEntries + sanitized.skippedCount,
+                stations: decoded.stations,
+                skippedCount: decoded.skippedCount,
                 error: nil
             )
         } catch {

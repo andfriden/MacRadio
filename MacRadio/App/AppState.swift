@@ -54,10 +54,6 @@ final class AppState: ObservableObject {
 
         restoreCurrentStation()
 
-        if settings.restoreLastStationOnLaunch {
-            restoreAndPlayLastStation()
-        }
-
         mediaCommandService.start()
         notificationService.start()
     }
@@ -118,26 +114,24 @@ final class AppState: ObservableObject {
         )
     }
 
+    func play(
+        _ station: RadioStation
+    ) {
+        stationManager.select(station)
+        player.play(station: station)
+    }
+
     private func restoreCurrentStation() {
         guard let station =
-            stationManager.currentStation
-        else {
+            stationManager.currentStation else {
             return
         }
 
         player.currentStation = station
-    }
 
-    private func restoreAndPlayLastStation() {
-        guard let station =
-            stationManager.currentStation
-        else {
-            return
+        if settings.restoreLastStationOnLaunch {
+            player.play(station: station)
         }
-
-        player.play(
-            station: station
-        )
     }
 
     // AppState forwards changes from its shared services because

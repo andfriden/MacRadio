@@ -59,30 +59,35 @@ final class NotificationService: NSObject, ObservableObject {
             return
         }
 
-        center.getNotificationSettings {
-            [weak self] notificationSettings in
-            Task { @MainActor [weak self] in
-                guard let self else {
-                    return
-                }
+        fetchAuthorizationStatus { [weak self] status in
+            guard let self else {
+                return
+            }
 
-                self.authorizationStatus =
-                    notificationSettings.authorizationStatus
+            self.authorizationStatus = status
 
-                if notificationSettings.authorizationStatus
-                    == .notDetermined {
-                    self.requestAuthorization()
-                }
+            if status == .notDetermined {
+                self.requestAuthorization()
             }
         }
     }
 
     private func refreshAuthorizationStatus() {
+        fetchAuthorizationStatus { [weak self] status in
+            self?.authorizationStatus = status
+        }
+    }
+
+    private func fetchAuthorizationStatus(
+        _ completion: @escaping (UNAuthorizationStatus) -> Void
+    ) {
         center.getNotificationSettings {
-            [weak self] notificationSettings in
-            Task { @MainActor [weak self] in
-                self?.authorizationStatus =
-                    notificationSettings.authorizationStatus
+            notificationSettings in
+            let status =
+                notificationSettings.authorizationStatus
+
+            Task { @MainActor in
+                completion(status)
             }
         }
     }
@@ -239,62 +244,37 @@ final class NotificationService: NSObject, ObservableObject {
     private func sendTrackNotification(
         _ track: Track
     ) {
-        guard settings.notificationsEnabled else {
+        guard settings.notificationsEnabled,
+              authorizationStatus == .authorized
+                || authorizationStatus == .provisional else {
             return
         }
 
-        center.getNotificationSettings {
-            [weak self] notificationSettings in
-            Task { @MainActor [weak self] in
-                guard let self else {
-                    return
-                }
+        let content =
+            UNMutableNotificationContent()
 
-                let status =
-                    notificationSettings.authorizationStatus
+        if track.artist.isEmpty {
+            content.title = stationName
+            content.body = track.title
+        } else {
+            content.title = track.artist
+            content.body =
+                "\(track.title) • \(stationName)"
+        }
 
-                self.authorizationStatus = status
+        content.sound = .default
 
-                guard self.settings.notificationsEnabled,
-                      status == .authorized
-                        || status == .provisional else {
-                    return
-                }
+        let request =
+            UNNotificationRequest(
+                identifier: UUID().uuidString,
+                content: content,
+                trigger: nil
+            )
 
-                let content =
-                    UNMutableNotificationContent()
-
-                if track.artist.isEmpty {
-                    content.title =
-                        self.stationName
-
-                    content.body =
-                        track.title
-                } else {
-                    content.title =
-                        track.artist
-
-                    content.body =
-                        "\(track.title) • \(self.stationName)"
-                }
-
-                content.sound =
-                    .default
-
-                let request =
-                    UNNotificationRequest(
-                        identifier:
-                            UUID().uuidString,
-                        content:
-                            content,
-                        trigger:
-                            nil
-                    )
-
-                try? await self.center.add(
-                    request
-                )
-            }
+        Task {
+            try? await center.add(
+                request
+            )
         }
     }
 

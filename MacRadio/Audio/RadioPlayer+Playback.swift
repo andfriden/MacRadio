@@ -107,10 +107,7 @@ extension RadioPlayer {
 
         guard !needsRestart,
               let player else {
-            teardownCurrentStream()
-            state = .connecting
-
-            startStream(
+            restartStream(
                 for: station
             )
 
@@ -172,11 +169,7 @@ extension RadioPlayer {
 
         reconnectAttempts = 0
 
-        teardownCurrentStream()
-
-        state = .connecting
-
-        startStream(
+        restartStream(
             for: station
         )
     }
@@ -256,5 +249,15 @@ extension RadioPlayer {
         )
 
         newPlayer.play()
+    }
+
+    func restartStream(
+        for station: RadioStation
+    ) {
+        teardownCurrentStream()
+        state = .connecting
+        startStream(
+            for: station
+        )
     }
 }

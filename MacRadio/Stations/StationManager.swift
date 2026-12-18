@@ -36,9 +36,13 @@ enum StationMutationError: LocalizedError, Equatable {
 @MainActor
 final class StationManager: ObservableObject {
 
-    @Published private(set) var stations: [RadioStation] = []
+    @Published private var bundledStations: [RadioStation] = []
     @Published private(set) var userStations: [RadioStation] = []
     @Published private(set) var errorMessage: String?
+
+    var stations: [RadioStation] {
+        bundledStations + userStations
+    }
 
     @Published private(set) var currentIndex = 0
     @Published private(set) var hasSelectedStation = false
@@ -65,12 +69,12 @@ final class StationManager: ObservableObject {
         let bundledResult = loader.load()
         let savedResult = storage.load()
 
-        let bundledStations = bundledResult.stations
+        let bundled = bundledResult.stations
         let bundledIDs = Set(
-            bundledStations.map(\.id)
+            bundled.map(\.id)
         )
         let bundledURLs = Set(
-            bundledStations.map {
+            bundled.map {
                 $0.streamURL.absoluteString
             }
         )
@@ -92,8 +96,8 @@ final class StationManager: ObservableObject {
                 return !conflicts
             }
 
+        bundledStations = bundled
         userStations = savedUserStations
-        stations = bundledStations + savedUserStations
 
         restoreFavorites()
         restoreLastStation()
@@ -272,13 +276,11 @@ final class StationManager: ObservableObject {
         }
 
         userStations.append(station)
-        stations.append(station)
 
         if let saveError = storage.save(
             userStations
         ) {
             userStations.removeLast()
-            stations.removeLast()
 
             return .saveFailed(
                 saveError.localizedDescription
@@ -292,12 +294,6 @@ final class StationManager: ObservableObject {
         _ station: RadioStation
     ) -> StationMutationError? {
         guard let userIndex = userStations.firstIndex(
-            where: { $0.id == station.id }
-        ) else {
-            return .notUserStation
-        }
-
-        guard let stationIndex = stations.firstIndex(
             where: { $0.id == station.id }
         ) else {
             return .notUserStation
@@ -319,27 +315,20 @@ final class StationManager: ObservableObject {
             return .duplicateName
         }
 
-        let currentFavorite =
-            stations[stationIndex].isFavorite
-
         var updatedStation = station
-        updatedStation.isFavorite = currentFavorite
+        updatedStation.isFavorite =
+            userStations[userIndex].isFavorite
 
         let previousUserStation =
             userStations[userIndex]
-        let previousStation =
-            stations[stationIndex]
 
         userStations[userIndex] = updatedStation
-        stations[stationIndex] = updatedStation
 
         if let saveError = storage.save(
             userStations
         ) {
             userStations[userIndex] =
                 previousUserStation
-            stations[stationIndex] =
-                previousStation
 
             return .saveFailed(
                 saveError.localizedDescription
@@ -356,13 +345,8 @@ final class StationManager: ObservableObject {
     ) -> StationMutationError? {
         guard let userIndex = userStations.firstIndex(
             where: { $0.id == station.id }
-        ) else {
-            let error = StationMutationError.notUserStation
-            errorMessage = error.localizedDescription
-            return error
-        }
-
-        guard let stationIndex = stations.firstIndex(
+        ),
+        let stationIndex = stations.firstIndex(
             where: { $0.id == station.id }
         ) else {
             let error = StationMutationError.notUserStation
@@ -389,10 +373,6 @@ final class StationManager: ObservableObject {
 
         userStations.remove(
             at: userIndex
-        )
-
-        stations.remove(
-            at: stationIndex
         )
 
         removeFromRecent(station)
@@ -457,8 +437,7 @@ final class StationManager: ObservableObject {
             at: 0
         )
 
-        settings.recentStationIDs =
-            Array(recent.prefix(3))
+        settings.recentStationIDs = recent
     }
 
     private func removeFromRecent(
@@ -477,33 +456,27 @@ final class StationManager: ObservableObject {
     func toggleFavorite(
         _ station: RadioStation
     ) {
-        guard let index = stations.firstIndex(
-            where: { $0.id == station.id }
-        ) else {
-            errorMessage =
-                "This station is no longer available."
-            return
-        }
-
-        stations[index].isFavorite.toggle()
-
-        if let userIndex = userStations.firstIndex(
+        if let index = userStations.firstIndex(
             where: { $0.id == station.id }
         ) {
-            userStations[userIndex].isFavorite =
-                stations[index].isFavorite
+            userStations[index].isFavorite.toggle()
 
             if let saveError = storage.save(
                 userStations
             ) {
-                stations[index].isFavorite.toggle()
-                userStations[userIndex].isFavorite =
-                    stations[index].isFavorite
-
+                userStations[index].isFavorite.toggle()
                 errorMessage =
                     saveError.localizedDescription
                 return
             }
+        } else if let index = bundledStations.firstIndex(
+            where: { $0.id == station.id }
+        ) {
+            bundledStations[index].isFavorite.toggle()
+        } else {
+            errorMessage =
+                "This station is no longer available."
+            return
         }
 
         saveFavorites()
@@ -513,10 +486,10 @@ final class StationManager: ObservableObject {
         let favorites =
             Set(settings.favoriteStationIDs)
 
-        for index in stations.indices {
-            stations[index].isFavorite =
+        for index in bundledStations.indices {
+            bundledStations[index].isFavorite =
                 favorites.contains(
-                    stations[index].id.uuidString
+                    bundledStations[index].id.uuidString
                 )
         }
 

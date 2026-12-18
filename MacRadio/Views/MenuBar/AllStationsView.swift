@@ -269,7 +269,7 @@ struct AllStationsView: View {
 
             Spacer()
 
-            favoriteButton(station)
+            FavoriteButton(station: station)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 7)
@@ -289,7 +289,10 @@ struct AllStationsView: View {
             select(station)
         } label: {
             HStack(spacing: 9) {
-                stationArtwork(station)
+                StationArtworkView(
+                    station: station,
+                    size: 32
+                )
                 stationInfo(
                     station,
                     isCurrent: current
@@ -350,47 +353,6 @@ struct AllStationsView: View {
         }
     }
 
-    private func favoriteButton(
-        _ station: RadioStation
-    ) -> some View {
-        let isFavorite = station.isFavorite
-
-        return Button {
-            appState.stationManager.toggleFavorite(
-                station
-            )
-        } label: {
-            Image(
-                systemName: isFavorite
-                    ? "star.fill"
-                    : "star"
-            )
-            .font(
-                .system(
-                    size: 12,
-                    weight: .semibold
-                )
-            )
-            .foregroundStyle(
-                isFavorite
-                    ? .yellow
-                    : .secondary
-            )
-            .accessibilityHidden(true)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            isFavorite
-                ? "Remove \(station.name) from favorites"
-                : "Add \(station.name) to favorites"
-        )
-        .help(
-            isFavorite
-                ? "Remove from favorites"
-                : "Add to favorites"
-        )
-    }
-
     private func stationRowBackground(
         isCurrent: Bool
     ) -> some ShapeStyle {
@@ -403,65 +365,12 @@ struct AllStationsView: View {
             )
     }
 
-    // MARK: - Station Artwork
-
-    private func stationArtwork(
-        _ station: RadioStation
-    ) -> some View {
-        Group {
-            if let url = station.artworkURL {
-                AsyncImage(url: url) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    stationPlaceholder
-                }
-            } else {
-                stationPlaceholder
-            }
-        }
-        .frame(
-            width: 32,
-            height: 32
-        )
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: 7,
-                style: .continuous
-            )
-        )
-        .accessibilityHidden(true)
-    }
-
-    private var stationPlaceholder: some View {
-        Image(
-            systemName:
-                "dot.radiowaves.left.and.right"
-        )
-        .font(
-            .system(
-                size: 13,
-                weight: .semibold
-            )
-        )
-        .foregroundStyle(.secondary)
-        .frame(
-            width: 32,
-            height: 32
-        )
-        .background(
-            Color.white.opacity(0.06)
-        )
-    }
-
     // MARK: - Actions
 
     private func select(
         _ station: RadioStation
     ) {
-        appState.stationManager.select(station)
-        appState.player.play(station: station)
+        appState.play(station)
         isPresented = false
     }
 

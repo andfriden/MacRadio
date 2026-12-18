@@ -118,10 +118,6 @@ final class ArtworkService: ObservableObject {
                 }
             }
         } catch {
-            guard !Self.isCancellationError(error) else {
-                return nil
-            }
-
             return nil
         }
 
@@ -435,16 +431,6 @@ final class ArtworkService: ObservableObject {
         }
 
         return 200..<300 ~= response.statusCode
-    }
-
-    private nonisolated static func isCancellationError(
-        _ error: Error
-    ) -> Bool {
-        guard let urlError = error as? URLError else {
-            return false
-        }
-
-        return urlError.code == .cancelled
     }
 
     private func cancelImageTask() {

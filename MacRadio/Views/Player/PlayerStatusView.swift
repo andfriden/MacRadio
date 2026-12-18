@@ -142,19 +142,35 @@ struct PlayerStatusView: View {
     // MARK: - Track Info
 
     private var classicTrackInfo: some View {
-        VStack(spacing: 4) {
+        trackInfo(isCompact: false)
+    }
+
+    private var compactTrackInfo: some View {
+        trackInfo(isCompact: true)
+    }
+
+    private func trackInfo(
+        isCompact: Bool
+    ) -> some View {
+        let titleFont = Font.system(
+            isCompact ? .subheadline : .headline,
+            design: .rounded
+        )
+        .weight(.semibold)
+        let artistFont: Font = isCompact ? .caption : .subheadline
+        let stationFont: Font = isCompact ? .caption2 : .caption
+        let stationName = player.currentStation?.name ?? " "
+
+        return VStack(
+            alignment: isCompact ? .leading : .center,
+            spacing: 4
+        ) {
             Text(
                 player.currentTitle.isEmpty
                 ? stateTitle
                 : player.currentTitle
             )
-            .font(
-                .system(
-                    .headline,
-                    design: .rounded
-                )
-                .weight(.semibold)
-            )
+            .font(titleFont)
             .lineLimit(1)
             .truncationMode(.tail)
 
@@ -163,32 +179,37 @@ struct PlayerStatusView: View {
                 ? " "
                 : player.currentArtist
             )
-            .font(.subheadline)
+            .font(artistFont)
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.tail)
 
-            Text(
-                player.currentStation?.name
-                ?? " "
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background {
-                Capsule()
-                    .fill(
-                        Color.white.opacity(0.06)
-                    )
+            if isCompact {
+                Text(stationName)
+                    .font(stationFont)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            } else {
+                Text(stationName)
+                    .font(stationFont)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background {
+                        Capsule()
+                            .fill(
+                                Color.white.opacity(0.06)
+                            )
+                    }
             }
         }
         .frame(
             maxWidth: .infinity,
             minHeight: 48,
-            alignment: .top
+            alignment: isCompact ? .topLeading : .top
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(trackAccessibilityLabel)
@@ -210,54 +231,6 @@ struct PlayerStatusView: View {
         }
 
         return parts.joined(separator: ", ")
-    }
-
-    private var compactTrackInfo: some View {
-        VStack(
-            alignment: .leading,
-            spacing: 4
-        ) {
-            Text(
-                player.currentTitle.isEmpty
-                ? stateTitle
-                : player.currentTitle
-            )
-            .font(
-                .system(
-                    .subheadline,
-                    design: .rounded
-                )
-                .weight(.semibold)
-            )
-            .lineLimit(1)
-            .truncationMode(.tail)
-
-            Text(
-                player.currentArtist.isEmpty
-                ? " "
-                : player.currentArtist
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-
-            Text(
-                player.currentStation?.name
-                ?? " "
-            )
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-        }
-        .frame(
-            maxWidth: .infinity,
-            minHeight: 48,
-            alignment: .topLeading
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(trackAccessibilityLabel)
     }
 
     // MARK: - State
@@ -286,26 +259,7 @@ struct PlayerStatusView: View {
     }
 
     private var playerStatusColor: Color {
-        switch player.state {
-        case .playing:
-            return .green
-
-        case .connecting:
-            return .blue
-
-        case .buffering:
-            return .yellow
-
-        case .reconnecting:
-            return .orange
-
-        case .failed:
-            return .red
-
-        case .paused,
-             .stopped:
-            return .secondary
-        }
+        player.state.statusColor
     }
 
     // MARK: - Station Navigation

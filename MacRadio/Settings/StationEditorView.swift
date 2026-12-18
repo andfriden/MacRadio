@@ -31,17 +31,8 @@ enum StationInputValidator {
 
         guard let url = URL(
             string: value
-        ) else {
-            return nil
-        }
-
-        guard let scheme = url.scheme?.lowercased(),
-              scheme == "http" || scheme == "https" else {
-            return nil
-        }
-
-        guard let host = url.host,
-              !host.isEmpty else {
+        ),
+        StationValidator.isPlayable(url) else {
             return nil
         }
 
@@ -349,25 +340,7 @@ struct StationEditorView: View {
             )
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(
-                    cornerRadius: 8,
-                    style: .continuous
-                )
-                .fill(
-                    Color.white.opacity(0.055)
-                )
-            )
-            .overlay {
-                RoundedRectangle(
-                    cornerRadius: 8,
-                    style: .continuous
-                )
-                .stroke(
-                    Color.white.opacity(0.05),
-                    lineWidth: 1
-                )
-            }
+            .cardBackground(cornerRadius: 8)
         }
     }
 
@@ -414,19 +387,17 @@ struct StationEditorView: View {
         metadataReader.probe(
             url: url
         ) { streamInfo in
-            DispatchQueue.main.async {
-                isDetecting = false
+            isDetecting = false
 
-                guard let streamInfo else {
-                    detectionMessage =
-                        "No ICY station information was found."
-                    return
-                }
-
-                apply(
-                    streamInfo
-                )
+            guard let streamInfo else {
+                detectionMessage =
+                    "No ICY station information was found."
+                return
             }
+
+            apply(
+                streamInfo
+            )
         }
     }
 
@@ -451,15 +422,18 @@ struct StationEditorView: View {
             description = value
         }
 
-        if let value = streamInfo.websiteURL {
+        if let value = streamInfo.websiteURL,
+           StationInputValidator.validURL(
+               from: value.absoluteString
+           ) != nil {
             websiteURL = value.absoluteString
         }
 
         let detectedFields = [
-            streamInfo.name != nil,
-            streamInfo.genre != nil,
-            streamInfo.description != nil,
-            streamInfo.websiteURL != nil
+            nonEmpty(streamInfo.name) != nil,
+            nonEmpty(streamInfo.genre) != nil,
+            nonEmpty(streamInfo.description) != nil,
+            nonEmpty(streamInfo.websiteURL?.absoluteString) != nil
         ]
         .filter { $0 }
         .count
@@ -491,14 +465,27 @@ struct StationEditorView: View {
 
     // MARK: - Save
 
+    private func optionalURLValue(
+        _ value: String,
+        invalidError: StationInputValidationError
+    ) -> URL?? {
+        switch StationInputValidator.optionalURL(
+            from: value,
+            invalidError: invalidError
+        ) {
+        case .success(let url):
+            return url
+
+        case .failure(let error):
+            validationMessage = error.errorDescription
+            return nil
+        }
+    }
+
     private func save() {
         validationMessage = nil
 
-        let trimmedName = name.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-
-        guard !trimmedName.isEmpty else {
+        guard let trimmedName = nonEmpty(name) else {
             validationMessage =
                 "Enter a station name."
             return
@@ -512,61 +499,20 @@ struct StationEditorView: View {
             return
         }
 
-        let trimmedGenre = genre.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
+        let genreValue = nonEmpty(genre)
+        let descriptionValue = nonEmpty(description)
 
-        let trimmedDescription =
-            description.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-
-        let trimmedArtworkURL =
-            artworkURL.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-
-        let trimmedWebsiteURL =
-            websiteURL.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-
-        let genreValue = trimmedGenre.isEmpty
-            ? nil
-            : trimmedGenre
-
-        let descriptionValue =
-            trimmedDescription.isEmpty
-            ? nil
-            : trimmedDescription
-
-        let artworkURLValue: URL?
-
-        switch StationInputValidator.optionalURL(
-            from: trimmedArtworkURL,
+        guard let artworkURLValue = optionalURLValue(
+            artworkURL,
             invalidError: .invalidLogoURL
-        ) {
-        case .success(let url):
-            artworkURLValue = url
-
-        case .failure(let error):
-            validationMessage =
-                error.errorDescription
+        ) else {
             return
         }
 
-        let websiteURLValue: URL?
-
-        switch StationInputValidator.optionalURL(
-            from: trimmedWebsiteURL,
+        guard let websiteURLValue = optionalURLValue(
+            websiteURL,
             invalidError: .invalidWebsiteURL
-        ) {
-        case .success(let url):
-            websiteURLValue = url
-
-        case .failure(let error):
-            validationMessage =
-                error.errorDescription
+        ) else {
             return
         }
 

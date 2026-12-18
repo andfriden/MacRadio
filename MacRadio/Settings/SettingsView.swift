@@ -365,25 +365,7 @@ private struct SettingsGroup<Content: View>: View {
                 maxWidth: .infinity,
                 alignment: .leading
             )
-            .background(
-                RoundedRectangle(
-                    cornerRadius: 11,
-                    style: .continuous
-                )
-                .fill(
-                    Color.white.opacity(0.055)
-                )
-            )
-            .overlay {
-                RoundedRectangle(
-                    cornerRadius: 11,
-                    style: .continuous
-                )
-                .stroke(
-                    Color.white.opacity(0.045),
-                    lineWidth: 1
-                )
-            }
+            .cardBackground()
         }
     }
 }

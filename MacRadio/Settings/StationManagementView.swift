@@ -210,7 +210,6 @@ struct StationManagementView: View {
             ) {
                 editorMode = nil
             }
-            .environmentObject(appState)
 
         case .edit(let station):
             StationEditorView(
@@ -218,7 +217,6 @@ struct StationManagementView: View {
             ) {
                 editorMode = nil
             }
-            .environmentObject(appState)
         }
     }
 
@@ -236,7 +234,10 @@ struct StationManagementView: View {
         _ station: RadioStation
     ) -> some View {
         HStack(spacing: 10) {
-            stationArtwork(station)
+            StationArtworkView(
+                station: station,
+                size: 34
+            )
 
             VStack(
                 alignment: .leading,
@@ -288,25 +289,7 @@ struct StationManagementView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(
-                cornerRadius: 11,
-                style: .continuous
-            )
-            .fill(
-                Color.white.opacity(0.055)
-            )
-        )
-        .overlay {
-            RoundedRectangle(
-                cornerRadius: 11,
-                style: .continuous
-            )
-            .stroke(
-                Color.white.opacity(0.045),
-                lineWidth: 1
-            )
-        }
+        .cardBackground()
     }
 
     // MARK: - Empty State
@@ -344,67 +327,7 @@ struct StationManagementView: View {
         )
         .padding(.vertical, 18)
         .padding(.horizontal, 10)
-        .background(
-            RoundedRectangle(
-                cornerRadius: 11,
-                style: .continuous
-            )
-            .fill(
-                Color.white.opacity(0.035)
-            )
-        )
-    }
-
-    // MARK: - Artwork
-
-    private func stationArtwork(
-        _ station: RadioStation
-    ) -> some View {
-        Group {
-            if let artworkURL = station.artworkURL {
-                AsyncImage(url: artworkURL) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    stationPlaceholder
-                }
-            } else {
-                stationPlaceholder
-            }
-        }
-        .frame(
-            width: 34,
-            height: 34
-        )
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: 7,
-                style: .continuous
-            )
-        )
-        .accessibilityHidden(true)
-    }
-
-    private var stationPlaceholder: some View {
-        Image(
-            systemName:
-                "dot.radiowaves.left.and.right"
-        )
-        .font(
-            .system(
-                size: 13,
-                weight: .semibold
-            )
-        )
-        .foregroundStyle(.secondary)
-        .frame(
-            width: 34,
-            height: 34
-        )
-        .background(
-            Color.secondary.opacity(0.12)
-        )
+        .cardBackground(fillOpacity: 0.035, strokeOpacity: 0)
     }
 
     // MARK: - Delete

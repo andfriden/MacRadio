@@ -103,13 +103,6 @@ final class RadioPlayer: ObservableObject {
         reconnectTask?.cancel()
         stallTask?.cancel()
         player?.pause()
-
-        let metadataService = metadataService
-
-        Task { @MainActor in
-            metadataService.stop()
-        }
-
         playerCancellables.removeAll()
     }
 }

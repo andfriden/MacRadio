@@ -122,6 +122,19 @@ final class ICYMetadataReader: NSObject, ObservableObject {
         metadataInterval = 0
         buffer.removeAll()
 
+        let (_, newTask) = makeSession(
+            url: url
+        )
+
+        newTask.resume()
+    }
+
+    private func makeSession(
+        url: URL
+    ) -> (
+        session: URLSession,
+        task: URLSessionDataTask
+    ) {
         var request = URLRequest(
             url: url
         )
@@ -153,7 +166,7 @@ final class ICYMetadataReader: NSObject, ObservableObject {
         session = newSession
         task = newTask
 
-        newTask.resume()
+        return (newSession, newTask)
     }
 
     // MARK: - Probe
@@ -172,36 +185,9 @@ final class ICYMetadataReader: NSObject, ObservableObject {
         metadataInterval = 0
         buffer.removeAll()
 
-        var request = URLRequest(
+        let (_, newTask) = makeSession(
             url: url
         )
-
-        request.setValue(
-            "1",
-            forHTTPHeaderField: "Icy-MetaData"
-        )
-
-        let configuration = URLSessionConfiguration.default
-
-        let delegateQueue = OperationQueue()
-        delegateQueue.maxConcurrentOperationCount = 1
-
-        let delegate = ICYSessionDelegate()
-        delegate.owner = self
-
-        let newSession = URLSession(
-            configuration: configuration,
-            delegate: delegate,
-            delegateQueue: delegateQueue
-        )
-
-        let newTask = newSession.dataTask(
-            with: request
-        )
-
-        sessionDelegate = delegate
-        session = newSession
-        task = newTask
 
         let probeSessionID = currentSessionID
 
@@ -218,19 +204,7 @@ final class ICYMetadataReader: NSObject, ObservableObject {
                 return
             }
 
-            self.probeCompletion = nil
-            self.probeTimeout = nil
-
-            self.task?.cancel()
-            self.session?.invalidateAndCancel()
-            self.sessionDelegate?.owner = nil
-
-            self.task = nil
-            self.session = nil
-            self.sessionDelegate = nil
-
-            self.metadataInterval = 0
-            self.buffer.removeAll()
+            self.finishProbeLocked()
 
             self.lock.unlock()
 
@@ -255,11 +229,27 @@ final class ICYMetadataReader: NSObject, ObservableObject {
         lock.lock()
         defer { lock.unlock() }
 
+        let completion = probeCompletion
+
         probeTimeout?.cancel()
         probeTimeout = nil
+        probeCompletion = nil
 
         currentSessionID = UUID()
 
+        teardownLocked()
+
+        metadataInterval = 0
+        buffer.removeAll()
+
+        if let completion {
+            DispatchQueue.main.async {
+                completion(nil)
+            }
+        }
+    }
+
+    private func teardownLocked() {
         task?.cancel()
         session?.invalidateAndCancel()
         sessionDelegate?.owner = nil
@@ -267,8 +257,14 @@ final class ICYMetadataReader: NSObject, ObservableObject {
         task = nil
         session = nil
         sessionDelegate = nil
+    }
 
+    private func finishProbeLocked() {
         probeCompletion = nil
+        probeTimeout?.cancel()
+        probeTimeout = nil
+
+        teardownLocked()
 
         metadataInterval = 0
         buffer.removeAll()
@@ -297,17 +293,7 @@ final class ICYMetadataReader: NSObject, ObservableObject {
 
         guard let response = response as? HTTPURLResponse else {
             if let completion = probeCompletion {
-                probeCompletion = nil
-                probeTimeout?.cancel()
-                probeTimeout = nil
-
-                task?.cancel()
-                self.session?.invalidateAndCancel()
-                sessionDelegate?.owner = nil
-
-                task = nil
-                self.session = nil
-                sessionDelegate = nil
+                finishProbeLocked()
 
                 lock.unlock()
                 completionHandler(.cancel)
@@ -329,27 +315,13 @@ final class ICYMetadataReader: NSObject, ObservableObject {
         )
 
         if let completion = probeCompletion {
-            probeCompletion = nil
-            probeTimeout?.cancel()
-            probeTimeout = nil
-
             let streamInfo = makeStreamInfo(
                 from: response
             )
 
-            task?.cancel()
-            self.session?.invalidateAndCancel()
-            sessionDelegate?.owner = nil
-
-            task = nil
-            self.session = nil
-            sessionDelegate = nil
-
-            metadataInterval = 0
-            buffer.removeAll()
+            finishProbeLocked()
 
             lock.unlock()
-
             completionHandler(.cancel)
 
             DispatchQueue.main.async {
@@ -408,12 +380,7 @@ final class ICYMetadataReader: NSObject, ObservableObject {
         probeTimeout?.cancel()
         probeTimeout = nil
 
-        session.invalidateAndCancel()
-        sessionDelegate?.owner = nil
-
-        self.task = nil
-        self.session = nil
-        self.sessionDelegate = nil
+        teardownLocked()
 
         metadataInterval = 0
         buffer.removeAll()
@@ -934,11 +901,13 @@ final class ICYMetadataReader: NSObject, ObservableObject {
             return utf8
         }
 
-        if let windows1251 = String(
+        let windows1251 = String(
             data: data,
             encoding: .windowsCP1251
-        ),
-        prefersWindows1251(windows1251) {
+        )
+
+        if let windows1251,
+           prefersWindows1251(windows1251) {
             return windows1251
         }
 
@@ -949,21 +918,14 @@ final class ICYMetadataReader: NSObject, ObservableObject {
             return windows1252
         }
 
-        if let windows1251 = String(
-            data: data,
-            encoding: .windowsCP1251
-        ) {
+        if let windows1251 {
             return windows1251
         }
 
-        if let isoLatin1 = String(
+        return String(
             data: data,
             encoding: .isoLatin1
-        ) {
-            return isoLatin1
-        }
-
-        return ""
+        ) ?? ""
     }
 
     private func prefersWindows1251(

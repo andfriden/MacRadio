@@ -184,7 +184,7 @@ final class AppSettings: ObservableObject {
         )
     }
 
-    private static func clampedVolume(
+    static func clampedVolume(
         _ value: Double
     ) -> Double {
         guard !value.isNaN else {

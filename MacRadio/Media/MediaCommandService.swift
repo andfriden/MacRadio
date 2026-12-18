@@ -191,42 +191,19 @@ final class MediaCommandService {
     // MARK: - Player Observation
 
     private func observePlayer() {
-        player.$state
-            .receive(
-                on: DispatchQueue.main
-            )
-            .sink { [weak self] _ in
-                self?.updateNowPlayingInfo()
-            }
-            .store(
-                in: &cancellables
-            )
-
-        player.$currentStation
-            .receive(
-                on: DispatchQueue.main
-            )
-            .sink { [weak self] _ in
-                self?.updateNowPlayingInfo()
-            }
-            .store(
-                in: &cancellables
-            )
-
-        player.$currentTrack
-            .receive(
-                on: DispatchQueue.main
-            )
-            .sink { [weak self] _ in
-                self?.updateNowPlayingInfo()
-            }
-            .store(
-                in: &cancellables
-            )
+        observe(player.$state)
+        observe(player.$currentStation)
+        observe(player.$currentTrack)
     }
 
     private func observeArtwork() {
-        artworkService.$image
+        observe(artworkService.$image)
+    }
+
+    private func observe<Publisher: Combine.Publisher>(
+        _ publisher: Publisher
+    ) where Publisher.Failure == Never {
+        publisher
             .receive(
                 on: DispatchQueue.main
             )
@@ -243,34 +220,26 @@ final class MediaCommandService {
     private func updateNowPlayingInfo() {
         let state = player.state
 
-        switch state {
-        case .stopped:
+        guard state != .stopped else {
             nowPlayingInfoCenter.nowPlayingInfo = nil
             nowPlayingInfoCenter.playbackState = .stopped
+            return
+        }
 
+        nowPlayingInfoCenter.nowPlayingInfo =
+            makeNowPlayingInfo()
+
+        switch state {
         case .playing,
              .buffering,
              .reconnecting:
-            nowPlayingInfoCenter.nowPlayingInfo =
-                makeNowPlayingInfo()
+            nowPlayingInfoCenter.playbackState = .playing
 
-            nowPlayingInfoCenter.playbackState =
-                .playing
-
-        case .paused:
-            nowPlayingInfoCenter.nowPlayingInfo =
-                makeNowPlayingInfo()
-
-            nowPlayingInfoCenter.playbackState =
-                .paused
-
-        case .connecting,
-             .failed:
-            nowPlayingInfoCenter.nowPlayingInfo =
-                makeNowPlayingInfo()
-
-            nowPlayingInfoCenter.playbackState =
-                .paused
+        case .paused,
+             .connecting,
+             .failed,
+             .stopped:
+            nowPlayingInfoCenter.playbackState = .paused
         }
     }
 

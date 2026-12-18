@@ -7,15 +7,10 @@ import SwiftUI
 
 struct PlayerControlsView: View {
 
-    enum Layout {
-        case classic
-        case compact
-    }
-
     @ObservedObject private var player: RadioPlayer
     @ObservedObject private var settings: AppSettings
 
-    private let layout: Layout
+    private let layout: PlayerLayout
     private let statusColor: Color
 
     private let previousStation: () -> Void
@@ -24,7 +19,7 @@ struct PlayerControlsView: View {
     init(
         player: RadioPlayer,
         settings: AppSettings,
-        layout: Layout,
+        layout: PlayerLayout,
         statusColor: Color,
         previousStation: @escaping () -> Void,
         nextStation: @escaping () -> Void
@@ -122,8 +117,7 @@ struct PlayerControlsView: View {
                 )
                 .background {
                     RoundedRectangle(
-                        cornerRadius:
-                            layout == .classic ? 10 : 8,
+                        cornerRadius: cornerRadius,
                         style: .continuous
                     )
                     .fill(
@@ -132,8 +126,7 @@ struct PlayerControlsView: View {
                 }
                 .contentShape(
                     RoundedRectangle(
-                        cornerRadius:
-                            layout == .classic ? 10 : 8,
+                        cornerRadius: cornerRadius,
                         style: .continuous
                     )
                 )
@@ -184,8 +177,7 @@ struct PlayerControlsView: View {
             )
             .background {
                 RoundedRectangle(
-                    cornerRadius:
-                        layout == .classic ? 10 : 8,
+                    cornerRadius: cornerRadius,
                     style: .continuous
                 )
                 .fill(
@@ -194,8 +186,7 @@ struct PlayerControlsView: View {
             }
             .contentShape(
                 RoundedRectangle(
-                    cornerRadius:
-                        layout == .classic ? 10 : 8,
+                    cornerRadius: cornerRadius,
                     style: .continuous
                 )
             )
@@ -300,6 +291,10 @@ struct PlayerControlsView: View {
     }
 
     // MARK: - Player State
+
+    private var cornerRadius: CGFloat {
+        layout == .classic ? 10 : 8
+    }
 
     private var isPlayerBusy: Bool {
         switch player.state {

@@ -17,49 +17,53 @@ extension RadioPlayer {
     ) {
         playerCancellables.removeAll()
 
-        item.publisher(
-            for: \.status,
-            options: [.initial, .new]
-        )
-        .receive(on: DispatchQueue.main)
-        .sink { [weak self, weak player, weak item] status in
-            guard let self,
-                  let player,
-                  let item,
-                  self.player === player,
-                  self.playerItem === item else {
-                return
-            }
-
-            self.handleItemStatus(
-                status
+        observe(
+            item.publisher(
+                for: \.status,
+                options: [.initial, .new]
             )
+            .eraseToAnyPublisher(),
+            player: player,
+            item: item
+        ) { [weak self] status in
+            self?.handleItemStatus(status)
         }
-        .store(
-            in: &playerCancellables
-        )
 
-        player.publisher(
-            for: \.timeControlStatus,
-            options: [.initial, .new]
-        )
-        .receive(on: DispatchQueue.main)
-        .sink { [weak self, weak player, weak item] status in
-            guard let self,
-                  let player,
-                  let item,
-                  self.player === player,
-                  self.playerItem === item else {
-                return
-            }
-
-            self.handleTimeControlStatus(
-                status
+        observe(
+            player.publisher(
+                for: \.timeControlStatus,
+                options: [.initial, .new]
             )
+            .eraseToAnyPublisher(),
+            player: player,
+            item: item
+        ) { [weak self] status in
+            self?.handleTimeControlStatus(status)
         }
-        .store(
-            in: &playerCancellables
-        )
+    }
+
+    private func observe<Value>(
+        _ publisher: AnyPublisher<Value, Never>,
+        player: AVPlayer,
+        item: AVPlayerItem,
+        handler: @escaping (Value) -> Void
+    ) {
+        publisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak player, weak item] value in
+                guard let self,
+                      let player,
+                      let item,
+                      self.player === player,
+                      self.playerItem === item else {
+                    return
+                }
+
+                handler(value)
+            }
+            .store(
+                in: &playerCancellables
+            )
     }
 
     func handleItemStatus(
@@ -67,9 +71,7 @@ extension RadioPlayer {
     ) {
         switch status {
         case .unknown:
-            if state != .paused,
-               state != .failed,
-               state != .reconnecting {
+            if state != .paused, !isRecovering {
                 state = .connecting
             }
 
@@ -93,8 +95,7 @@ extension RadioPlayer {
     ) {
         switch status {
         case .paused:
-            guard state != .failed,
-                  state != .reconnecting else {
+            guard !isRecovering else {
                 return
             }
 
@@ -110,8 +111,7 @@ extension RadioPlayer {
             }
 
         case .waitingToPlayAtSpecifiedRate:
-            guard state != .failed,
-                  state != .reconnecting else {
+            guard !isRecovering else {
                 return
             }
 
@@ -119,8 +119,7 @@ extension RadioPlayer {
             beginStallDetection()
 
         case .playing:
-            guard state != .failed,
-                  state != .reconnecting,
+            guard !isRecovering,
                   player?.currentItem?.status
                     == .readyToPlay else {
                 return
@@ -133,6 +132,10 @@ extension RadioPlayer {
         @unknown default:
             break
         }
+    }
+
+    private var isRecovering: Bool {
+        state == .failed || state == .reconnecting
     }
 
     // MARK: - Stall Detection

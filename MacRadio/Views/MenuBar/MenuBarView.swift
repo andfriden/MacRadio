@@ -86,8 +86,22 @@ struct MenuBarView: View {
 
     // MARK: - Overlay
 
-    @ViewBuilder
     private var overlayContent: some View {
+        overlayPage
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .top
+            )
+            .transition(
+                reduceMotion
+                    ? .identity
+                    : .move(edge: .trailing)
+            )
+    }
+
+    @ViewBuilder
+    private var overlayPage: some View {
         switch overlay {
         case .allStations:
             AllStationsView(
@@ -102,32 +116,12 @@ struct MenuBarView: View {
                     }
                 )
             )
-            .frame(
-                maxWidth: .infinity,
-                maxHeight: .infinity,
-                alignment: .top
-            )
-            .transition(
-                reduceMotion
-                    ? .identity
-                    : .move(edge: .trailing)
-            )
 
         case .settings:
             SettingsView {
                 overlay = nil
             }
             .environmentObject(appState)
-            .frame(
-                maxWidth: .infinity,
-                maxHeight: .infinity,
-                alignment: .top
-            )
-            .transition(
-                reduceMotion
-                    ? .identity
-                    : .move(edge: .trailing)
-            )
 
         case nil:
             EmptyView()
@@ -241,50 +235,10 @@ struct MenuBarView: View {
     // MARK: - Status
 
     private var playerStatusTitle: String {
-        switch appState.player.state {
-        case .playing:
-            return "ON AIR"
-
-        case .connecting:
-            return "CONNECTING"
-
-        case .buffering:
-            return "BUFFERING"
-
-        case .reconnecting:
-            return "RECONNECTING"
-
-        case .failed:
-            return "OFFLINE"
-
-        case .paused:
-            return "PAUSED"
-
-        case .stopped:
-            return "READY"
-        }
+        appState.player.state.statusTitle
     }
 
     private var playerStatusColor: Color {
-        switch appState.player.state {
-        case .playing:
-            return .green
-
-        case .connecting:
-            return .blue
-
-        case .buffering:
-            return .yellow
-
-        case .reconnecting:
-            return .orange
-
-        case .failed:
-            return .red
-
-        case .paused,
-             .stopped:
-            return .secondary
-        }
+        appState.player.state.statusColor
     }
 }

@@ -15,46 +15,24 @@ extension RadioPlayer {
     func setVolume(
         _ value: Double
     ) {
-
-        settings.volume = min(
-            max(value, 0),
-            1
-        )
-
+        settings.volume = AppSettings.clampedVolume(value)
         applyVolume()
     }
 
 
     func toggleMute() {
-
         settings.isMuted.toggle()
-
         applyVolume()
     }
 
 
     func applyVolume() {
-
         guard let player else {
-
             return
         }
 
-
-        if settings.isMuted {
-
-            player.volume = 0
-
-        } else {
-
-            let clampedVolume = min(
-                max(settings.volume, 0),
-                1
-            )
-
-            player.volume = Float(
-                clampedVolume
-            )
-        }
+        player.volume = settings.isMuted
+            ? 0
+            : Float(AppSettings.clampedVolume(settings.volume))
     }
 }
