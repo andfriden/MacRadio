@@ -4,6 +4,8 @@
 
 **🇬🇧 English** · [🇷🇺 Русский](#russian)
 
+**Latest release:** [MacRadio v1.1](https://github.com/andfriden/MacRadio/releases/tag/v1.1) · [Download DMG](https://github.com/andfriden/MacRadio/releases/download/v1.1/MacRadio-v1.1.dmg)
+
 <p align="center">
   <img src="screenshots/macradio-compact.png" width="346" alt="MacRadio menu bar player in Compact layout">
 </p>
@@ -33,13 +35,16 @@ The main interaction happens through a compact Menu Bar Player with quick access
 * Minimal macOS-native interface
 * Universal macOS build
 
-### Key Improvements
+### What's New in 1.1
 
-* The Menu Bar popover sizes itself to fit its content and stays on screen
-* Settings and station editing open inside the popover without a separate window
-* Station editor validates required fields and can detect ICY station information
-* Saved stations are validated on load; corrupted data is backed up and conflicting entries are cleaned up
-* Metadata parsing, playback recovery, artwork lookup, settings, and station storage are covered by unit tests
+* Fixed Menu Bar popover clipping: the window now sizes automatically to fit its content and stays fully on screen, keeping the header and Back button accessible.
+* Settings and the station editor now open inside the popover; the Settings header and section tabs hide while adding or editing a station.
+* Improved user station handling: required-field validation, disabled Add/Save while Name or Stream URL is empty or invalid, editing and deleting stations, cleanup of conflicting saved entries, backup of corrupted data, and thread-safe storage.
+* Updated Classic and Compact layouts: playback controls and the volume slider fill the full width, with the central Play/Pause button highlighted by an accent.
+* Added station search, favorites, and recent stations with edge-case handling.
+* Improved ICY metadata parsing, malformed metadata handling, artwork lookup, and playback recovery after sleep/wake and network interruptions.
+* Added a unit test suite, updated the README (English section first, Russian second), and added an app screenshot.
+* Universal build: `x86_64 + arm64`, version `1.1` (build `2`).
 
 ### ICY Metadata
 
@@ -70,18 +75,18 @@ This makes it possible to use radio streams that are not included in the built-i
 
 ### Requirements
 
-* macOS
+* macOS 26.5 or later
 * Xcode 26.5 or later for development
 * Swift / SwiftUI
 * AVFoundation
 
 ### Installation
 
-Download the latest MacRadio release and open the DMG.
-
-Drag **MacRadio** to the Applications folder.
-
-MacRadio runs as a Menu Bar application and does not appear as a regular application in the Dock.
+1. Download [MacRadio-v1.1.dmg](https://github.com/andfriden/MacRadio/releases/download/v1.1/MacRadio-v1.1.dmg) from the [latest release](https://github.com/andfriden/MacRadio/releases/tag/v1.1).
+2. Open the DMG and drag **MacRadio.app** to the **Applications** folder.
+3. Launch MacRadio from Applications or Launchpad — the app runs as a Menu Bar icon and does not appear in the Dock.
+4. If macOS warns that the app is from an unidentified developer, open **System Settings → Privacy & Security** and click **Open Anyway**, then confirm the launch.
+5. Click the MacRadio icon in the Menu Bar to open the player. You can change the Classic/Compact layout and other options in **Settings**.
 
 ### Building from Source
 
@@ -158,6 +163,8 @@ MacRadio — нативный радиоплеер для macOS, созданн�
 
 Основное взаимодействие происходит через компактный Menu Bar Player с быстрым доступом к воспроизведению, громкости, информации о треке и радиостанциям.
 
+**Последний релиз:** [MacRadio v1.1](https://github.com/andfriden/MacRadio/releases/tag/v1.1) · [Скачать DMG](https://github.com/andfriden/MacRadio/releases/download/v1.1/MacRadio-v1.1.dmg)
+
 ### Возможности
 
 * Нативный Menu Bar Player для macOS
@@ -173,13 +180,16 @@ MacRadio — нативный радиоплеер для macOS, созданн�
 * Минималистичный интерфейс в стиле macOS
 * Универсальная сборка для macOS
 
-### Ключевые улучшения
+### Что нового в 1.1
 
-* Поповер Menu Bar автоматически подстраивает размер под содержимое и остаётся в пределах экрана
-* Настройки и редактор станций открываются внутри поповера, без отдельного окна
-* Редактор станции проверяет обязательные поля и умеет определять параметры станции по ICY
-* Сохранённые станции проверяются при загрузке; повреждённые данные сохраняются в резервную копию, конфликтующие записи очищаются
-* Разбор метаданных, восстановление воспроизведения, поиск artwork, настройки и хранилище станций покрыты юнит-тестами
+* Исправлено обрезание поповера Menu Bar: окно автоматически подстраивается под содержимое и полностью помещается на экране, кнопка «Назад» и шапка всегда доступны.
+* Настройки и редактор станций теперь открываются внутри поповера; во время добавления и редактирования станции заголовок «Settings» и вкладки разделов скрываются.
+* Улучшена работа с пользовательскими станциями: валидация обязательных полей, блокировка сохранения при пустых Name/Stream URL, редактирование и удаление станций, очистка конфликтующих записей, резервная копия повреждённых данных и потокобезопасное хранилище.
+* Обновлены раскладки Classic и Compact: кнопки управления и ползунок громкости занимают всю ширину блока, центральная кнопка Play/Pause выделена акцентом.
+* Добавлены поиск по станциям, избранное и недавние станции с корректной обработкой граничных состояний.
+* Улучшены разбор ICY Metadata, обработка некорректных метаданных, поиск artwork и восстановление воспроизведения после сна/пробуждения и сетевых сбоев.
+* Добавлен набор юнит-тестов, обновлён README (английский раздел первым, русский вторым) и добавлен скриншот приложения.
+* Сборка универсальная: `x86_64 + arm64`, версия `1.1` (build `2`).
 
 ### ICY Metadata
 
@@ -210,18 +220,18 @@ MacRadio позволяет добавлять, редактировать и у
 
 ### Требования
 
-* macOS
+* macOS 26.5 или новее
 * Xcode 26.5 или новее для разработки
 * Swift / SwiftUI
 * AVFoundation
 
 ### Установка
 
-Скачайте последнюю версию MacRadio и откройте DMG.
-
-Перетащите **MacRadio** в папку Applications.
-
-MacRadio работает как Menu Bar приложение и не отображается как обычное приложение в Dock.
+1. Скачайте [MacRadio-v1.1.dmg](https://github.com/andfriden/MacRadio/releases/download/v1.1/MacRadio-v1.1.dmg) из [последнего релиза](https://github.com/andfriden/MacRadio/releases/tag/v1.1).
+2. Откройте DMG и перетащите **MacRadio.app** в папку **Applications**.
+3. Запустите MacRadio из Applications или Launchpad — приложение работает как значок в строке меню (Menu Bar) и не отображается в Dock.
+4. Если macOS предупредит, что приложение от неизвестного разработчика, откройте **System Settings → Privacy & Security** и нажмите **Open Anyway**, затем подтвердите запуск.
+5. Нажмите на значок MacRadio в строке меню, чтобы открыть плеер. Раскладку Classic/Compact и остальные параметры можно изменить в разделе **Settings**.
 
 ### Сборка из исходного кода
 
